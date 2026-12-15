@@ -1,0 +1,14 @@
+# AutoIntel — project specification
+## Goal
+Help a US used-car shopper research historical asking prices, compare candidates, and understand a model's uncertainty. Portfolio scope: reproducible ingestion, honest ML evaluation, usable full-stack workflows, documented limitations.
+## Requirements
+- Historical marketplace with searchable/filterable/sortable records; save and compare locally. Model text may include trim, but the source has no reliable structured trim column.
+- Estimate historical asking price with baseline, ridge linear regression, random forest and histogram gradient boosting. Select by validation MAE; report held-out MAE, RMSE, R², coverage and error slices. Split chronologically, remove duplicate VINs/fingerprints, calibrate separate from selection/test.
+- Transparent deal score compares asking price with conformal interval; only truly held-out catalog records receive scores. Custom estimates show limitations and reference-period warnings.
+- Analytics charts for price/mileage distributions, manufacturers/model, state, body type, model year and posting dates. Cross-sectional age differences are not depreciation over time.
+- Discovery filters budget/body/drive/mileage and ranks by model-based deal score or budget fit for unscored records, with explanation.
+- History rather than active listings. No seller contact, images, VIN or free-text descriptions copied. No scraping.
+## Architecture
+React + TypeScript static web bundle; Python ASGI REST service; pandas/sklearn batch pipeline; normalized relational schema with SQLite for local demo and PostgreSQL adapter for deployment. Docker and CI. Static snapshot is trained offline and read by API. Browser localStorage for anonymous shortlist.
+## Success criteria
+A real source CSV is ingested; quality report and model artifact generated; holdout evaluation verified; actual data displayed; API validation and queries tested; UI mobile/desktop inspected; reproducible build documented. No live deployment without authorized credentials. Missing data disables estimates and charts, never inserts invented listings.
