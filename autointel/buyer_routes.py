@@ -28,7 +28,8 @@ async def execute(fn,*args):
 def capabilities(request):
     return response({"live_enabled":b.enabled("live"),"vision_enabled":b.enabled("vision"),
         "live_source":"Auto.dev private developer evaluation; authorized access only",
-        "photo_source":"Optional OpenAI vision review of user-authorized photos",
+        "photo_source":("Google Gemini (free-tier development; provider may use input to improve products)" if b.vision_provider()=="gemini" else "OpenAI (metered; explicitly configured)"),
+        "vision_provider":b.vision_provider(),
         "recall_source":"NHTSA model-year campaigns"})
 
 async def live(request):

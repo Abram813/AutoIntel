@@ -24,7 +24,7 @@ def row(vin=VIN,price=16000,**overrides):
 @pytest.fixture(autouse=True)
 def reset_buyer(monkeypatch):
     monkeypatch.setattr(b,"calls",{})
-    for k in ("AUTODEV_API_KEY","AUTOINTEL_LIVE_ENABLED","AUTOINTEL_PRIVATE_TOKEN","AUTOINTEL_VISION_ENABLED","OPENAI_API_KEY"):
+    for k in ("AUTODEV_API_KEY","AUTOINTEL_LIVE_ENABLED","AUTOINTEL_PRIVATE_TOKEN","AUTOINTEL_VISION_ENABLED","AUTOINTEL_VISION_PROVIDER","AUTOINTEL_VISION_MODEL","GEMINI_API_KEY","OPENAI_API_KEY"):
         monkeypatch.delenv(k,raising=False)
 
 def test_live_normalization():
@@ -112,7 +112,7 @@ def test_photo_validation_and_provider_contract(isolated_api,monkeypatch):
     jpeg="data:image/jpeg;base64,"+base64.b64encode(b"\xff\xd8\xfffixture\xff\xd9").decode()
     with pytest.raises(ValueError):b.Photo(view="engine bay",data="not an image")
     with pytest.raises(ValueError):b.PhotoRequest(photos=[{"view":"engine bay","data":jpeg}],consent=False)
-    for k,v in {"OPENAI_API_KEY":"fake","AUTOINTEL_VISION_ENABLED":"1","AUTOINTEL_PRIVATE_TOKEN":"private-test-token-1234567890"}.items():monkeypatch.setenv(k,v)
+    for k,v in {"OPENAI_API_KEY":"fake","AUTOINTEL_VISION_PROVIDER":"openai","AUTOINTEL_VISION_ENABLED":"1","AUTOINTEL_PRIVATE_TOKEN":"private-test-token-1234567890"}.items():monkeypatch.setenv(k,v)
     def fake(url,**kwargs):
         assert url==b.VISION_URL and kwargs["body"]["store"] is False
         assert kwargs["body"]["input"][0]["content"][1]["image_url"]==jpeg
@@ -142,7 +142,37 @@ def test_current_sample_median(monkeypatch):
 
 def test_vision_invalid_output_fails_cleanly(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY","fake-test")
+    monkeypatch.setenv("AUTOINTEL_VISION_PROVIDER","openai")
     jpeg="data:image/jpeg;base64,"+base64.b64encode(b"\xff\xd8\xfftest\xff\xd9").decode()
     monkeypatch.setattr(b,"fetch_json",lambda *a,**k:{"status":"incomplete"})
     with pytest.raises(b.BuyerError) as err:b.inspect_photos(b.PhotoRequest(photos=[{"view":"other","data":jpeg}],consent=True))
     assert err.value.status==502
+
+def test_gemini_default_no_paid_fallback(isolated_api,monkeypatch):
+    monkeypatch.setenv("AUTOINTEL_PRIVATE_TOKEN","private-test-token-1234567890")
+    monkeypatch.setenv("AUTOINTEL_VISION_ENABLED","1")
+    monkeypatch.setenv("OPENAI_API_KEY","fake-metered")
+    assert b.vision_provider()=="gemini"
+    assert query(isolated_api,"/api/buyer/capabilities")[1]["vision_enabled"] is False
+    monkeypatch.setenv("GEMINI_API_KEY","fake-gemini")
+    cap=query(isolated_api,"/api/buyer/capabilities")[1]
+    assert cap["vision_enabled"] and cap["vision_provider"]=="gemini"
+    jpeg="data:image/jpeg;base64,"+base64.b64encode(b"\xff\xd8\xfffixture\xff\xd9").decode()
+    def fake(url,**kwargs):
+        assert url==b.GEMINI_URL and "key" not in kwargs
+        assert kwargs["extra_headers"]["x-goog-api-key"]=="fake-gemini"
+        request=kwargs["body"]
+        assert request["model"]=="gemini-3.8-flash" and request["store"] is False
+        assert request["input"][1]=={"type":"image","mime_type":"image/jpeg","data":jpeg.split(",")[1]}
+        assert request["response_format"]["mime_type"]=="application/json"
+        return {"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":json.dumps({"observations":[],"limitations":["Test fixture only"],"missing_views":["underbody"]})}]}]}
+    monkeypatch.setattr(b,"fetch_json",fake)
+    payload={"photos":[{"view":"exterior","data":jpeg}],"consent":True}
+    status,_,data=asyncio.run(exchange(isolated_api,"POST","/api/buyer/photos",json.dumps(payload).encode(),{"x-autointel-token":"private-test-token-1234567890"}))
+    assert status==200 and json.loads(data)["provider"]=="gemini"
+    def limit(*a,**kw):
+        assert a[0]==b.GEMINI_URL
+        raise b.BuyerError("Provider rate or usage limit reached.",429)
+    monkeypatch.setattr(b,"fetch_json",limit)
+    status,_,_=asyncio.run(exchange(isolated_api,"POST","/api/buyer/photos",json.dumps(payload).encode(),{"x-autointel-token":"private-test-token-1234567890"}))
+    assert status==429

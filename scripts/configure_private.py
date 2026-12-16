@@ -19,14 +19,15 @@ def main():
     if input("Confirm private evaluation and provider permission (type YES): ").strip()!="YES":
         raise SystemExit("No changes made.")
     auto=getpass.getpass("Auto.dev API key (leave blank to keep existing/off): ").strip()
-    print("Optional vision service is metered separately from ChatGPT. Leave off until you approve its costs.")
-    vision=getpass.getpass("OpenAI API key (leave blank to keep existing/off): ").strip()
+    print("Gemini key: https://aistudio.google.com/apikey — use a Free-tier project. Do not enable billing.")
+    print("Photos submitted to Gemini free services may be used to improve products. Remove personal or sensitive content.")
+    vision=getpass.getpass("Gemini API key (leave blank to keep existing/off): ").strip()
     if not auto and not vision:raise SystemExit("No new credentials provided. No changes made.")
     update={}
     if auto:update.update(AUTODEV_API_KEY=auto,AUTOINTEL_LIVE_ENABLED="1")
     if vision:
-        if input("Enable metered photo review for this key (type YES): ").strip()=="YES":
-            update.update(OPENAI_API_KEY=vision,AUTOINTEL_VISION_ENABLED="1")
+        if input("Confirm this Gemini project has free-tier access and billing is off (type YES): ").strip()=="YES":
+            update.update(GEMINI_API_KEY=vision,AUTOINTEL_VISION_ENABLED="1",AUTOINTEL_VISION_PROVIDER="gemini",AUTOINTEL_VISION_MODEL="gemini-3.8-flash")
         else:print("Vision configuration unchanged.")
     if not update:raise SystemExit("No changes made.")
     if not re.search(r"^\s*(?:export\s+)?AUTOINTEL_PRIVATE_TOKEN\s*=\s*\S+",original,re.M):
@@ -45,7 +46,9 @@ def main():
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
     print("Configuration saved in .env (file permissions 0600). It is ignored by Git.")
-    print("Open .env locally to copy AUTOINTEL_PRIVATE_TOKEN into the Buying assistant, then run ./start.command.")
+    print("To copy only the private app token on macOS, run:")
+    print('  source .env; printf "%s" "$AUTOINTEL_PRIVATE_TOKEN" | pbcopy')
+    print("Then run ./start.command and paste that private token into Buying assistant (not the provider keys).")
     print("Do not share API keys or the private token.")
 
 if __name__=="__main__":main()
