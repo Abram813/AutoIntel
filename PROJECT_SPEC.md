@@ -7,7 +7,9 @@ Help a US used-car shopper research historical asking prices, compare candidates
 - Transparent deal score compares asking price with conformal interval; only truly held-out catalog records receive scores. Custom estimates show limitations and reference-period warnings.
 - Analytics charts for price/mileage distributions, manufacturers/model, state, body type, model year and posting dates. Cross-sectional age differences are not depreciation over time.
 - Discovery filters budget/body/drive/mileage and ranks by model-based deal score or budget fit for unscored records, with explanation.
-- History rather than active listings. No seller contact, images, VIN or free-text descriptions copied. No scraping.
+- Historical catalog is distinct from current listings. No seller contact, images, VIN or free-text descriptions copied into the training snapshot. No unauthorized scraping.
+- Buying assistant: manual listing evaluation using matched historical asking prices and trained-model support; optional private Auto.dev active inventory and nearby comparable sample; condition-related text evidence and NHTSA VIN/recall research; user-authorized JPEG upload and metered AI vision review, disabled by default. Never diagnose vehicles from photos or represent asking prices as transactions.
+- Private provider routes require server-side credentials, explicit enable switches, private access token, bounded requests, transient data and rate limits. No paid usage or public redistribution without authorization.
 ## Architecture
 React + TypeScript static web bundle; Python ASGI REST service; pandas/sklearn batch pipeline; normalized relational schema with SQLite for local demo and PostgreSQL adapter for deployment. Docker and CI. Static snapshot is trained offline and read by API. Browser localStorage for anonymous shortlist.
 ## Success criteria

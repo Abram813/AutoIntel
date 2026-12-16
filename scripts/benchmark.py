@@ -13,6 +13,7 @@ CASES=[
     ("trim search (Honda Accord Sport)","GET","/api/listings?make=honda&model=accord&trim=sport&limit=24",None),
     ("market analytics (all)","GET","/api/analytics",None),
     ("market analytics (Honda)","GET","/api/analytics?make=honda",None),
+    ("manual buyer assessment","POST","/api/buyer/analyze",{"make":"honda","model":"accord","trim":"sport","year":2018,"mileage":82000,"asking_price":14500,"state":"wa"}),
     ("estimate including explanations","POST","/api/predict",{"make":"honda","model":"accord","year":2018,"mileage":75000,"asking_price":17000}),
 ]
 def run(repeats=5):

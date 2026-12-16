@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from .config import ROOT,DATA_DIR,SOURCE_URL,SOURCE_NAME,SOURCE_LICENSE
 from .db import Database
 from .model import estimate
+from .buyer_routes import routes as buyer_routes
 
 db=Database()
 ARTIFACT=DATA_DIR/"model.joblib"
@@ -169,7 +170,7 @@ async def validation_handler(request,exc):
 routes=[Route("/api/health",health),Route("/api/meta",meta),Route("/api/listings",listings),
         Route("/api/listings/{id}",detail),Route("/api/compare",compare),Route("/api/facets",facets),
         Route("/api/analytics",analytics),Route("/api/discover",discovery),Route("/api/predict",predict,methods=["POST"]),
-        Route("/api/model-report",model_report)]
+        Route("/api/model-report",model_report)]+buyer_routes
 if (DIST/"assets").is_dir():routes.append(Mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets"))
 routes.append(Route("/",index))
 @asynccontextmanager

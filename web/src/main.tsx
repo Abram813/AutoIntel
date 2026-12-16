@@ -2,9 +2,10 @@ import React,{useEffect,useState,useMemo,useRef} from "react";
 import {createRoot} from "react-dom/client";
 import {get,post,usd,num,pretty,vehicleName,updateDependent,compact,day,Vehicle,Listings,Options,Filters,Meta,Analytics,Group,Estimate,ModelReport} from "./api";
 import "./style.css";
+import BuyerPage from "./BuyerPage";
 
-type Page="market"|"estimate"|"analytics"|"compare"|"discover"|"method";
-const NAV:{id:Page;label:string;icon:string}[]=[{id:"market",label:"Marketplace",icon:"▤"},{id:"estimate",label:"Price estimator",icon:"◉"},{id:"analytics",label:"Market analytics",icon:"▥"},{id:"compare",label:"Compare vehicles",icon:"⇄"},{id:"discover",label:"Vehicle discovery",icon:"◇"},{id:"method",label:"Data & methodology",icon:"ⓘ"}];
+type Page="buyer"|"market"|"estimate"|"analytics"|"compare"|"discover"|"method";
+const NAV:{id:Page;label:string;icon:string}[]=[{id:"market",label:"Marketplace",icon:"▤"},{id:"buyer",label:"Buying assistant",icon:"▧"},{id:"estimate",label:"Price estimator",icon:"◉"},{id:"analytics",label:"Market analytics",icon:"▥"},{id:"compare",label:"Compare vehicles",icon:"⇄"},{id:"discover",label:"Vehicle discovery",icon:"◇"},{id:"method",label:"Data & methodology",icon:"ⓘ"}];
 function useRemote<T>(path:string,params:Filters={},enabled=true){
  const key=JSON.stringify(params);const [data,setData]=useState<T|null>(null),[resolvedKey,setResolvedKey]=useState(""),[loading,setLoading]=useState(enabled),[error,setError]=useState(""),[revision,setRevision]=useState(0);
  useEffect(()=>{if(!enabled){setData(null);setLoading(false);return;}const controller=new AbortController();setLoading(true);setError("");get<T>(path,JSON.parse(key),controller.signal).then(d=>{setData(d);setResolvedKey(key);setLoading(false)}).catch(e=>{if(e.name!=="AbortError"){setError(e.message);setLoading(false)}});return ()=>controller.abort()},[path,key,enabled,revision]);
@@ -134,12 +135,13 @@ const meta=useRemote<Meta>("meta");const go=(p:Page)=>{if(p==="compare")setCompa
 const toggleCompare=(id:string)=>{if(comparison.length>=4&&!comparison.includes(id)){setToast("Compare up to four vehicles. Remove one to add another.");setTimeout(()=>setToast(""),4000);return;}setComparison(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])};
 const actions:Actions={saved,comparison,toggleSave,toggleCompare,detail:setDetail};
 return <div className="app"><aside className="sidebar"><button className="brand" onClick={()=>go("market")}><div className="brand-mark"><span>A</span><i/></div><div>Auto<span>Intel</span><small>MARKET INTELLIGENCE</small></div></button><nav aria-label="Main navigation">{NAV.map(n=><button key={n.id} className={page===n.id?"nav active":"nav"} onClick={()=>{if(n.id==="estimate")setPrefill(null);go(n.id)}} aria-current={page===n.id?"page":undefined}><span className="nav-icon" aria-hidden="true">{n.icon}</span>{n.label}{n.id==="compare"&&comparison.length>0&&<span className="nav-count" aria-hidden="true">{comparison.length}</span>}</button>)}</nav><div className="side-footer"><span className="status-dot"/> HISTORICAL MARKET<span>US · USD · asking prices</span><a href={meta.data?.source.url||"https://www.kaggle.com/datasets/austinreese/craigslist-carstrucks-data"} target="_blank" rel="noreferrer">Dataset source ↗</a></div></aside><div className="main"><div className="topbar"><span>AutoIntel <span className="crumb">/ {NAV.find(n=>n.id===page)?.label}</span></span><button className="button secondary small" onClick={()=>{go("compare");setCompareMode("saved")}}>♥ Saved <b>{saved.length}</b></button></div><main>{meta.error&&<div className="setup-notice" role="alert"><span>Cannot connect to API: {meta.error}</span><button onClick={meta.retry}>Retry</button></div>}{meta.loading&&!meta.data&&<div className="panel state">Checking dataset…</div>}
+{page==="buyer"&&<BuyerPage/>}
 {page==="market"&&<Market meta={meta.data} actions={actions} go={go}/>}
 {page==="estimate"&&<Estimator key={prefill?.id||"blank"} meta={meta.data} prefill={prefill}/>}
 {page==="analytics"&&<AnalyticsPage meta={meta.data}/>}
 {page==="compare"&&<Compare key={compareMode} actions={actions} go={go} initialMode={compareMode}/>}
 {page==="discover"&&<Discovery meta={meta.data} actions={actions}/>}
 {page==="method"&&<Method meta={meta.data}/>}
-</main><footer>AutoIntel · Historical records only; verify full asking price, condition, and availability independently.</footer></div>{comparison.length>0&&(page==="market"||page==="discover")&&<div className="compare-tray"><span>{comparison.length} / 4 vehicles selected</span><button className="button primary" onClick={()=>go("compare")}>Compare now →</button></div>}{toast&&<div role="status" className="toast">{toast}</div>}{detail&&<Detail v={detail} onClose={()=>setDetail(null)} onEstimate={()=>{setPrefill(detail);setDetail(null);go("estimate")}}/>}</div>
+</main><footer>AutoIntel · Verify full asking price, condition, and availability independently; historical and current sources are labeled.</footer></div>{comparison.length>0&&(page==="market"||page==="discover")&&<div className="compare-tray"><span>{comparison.length} / 4 vehicles selected</span><button className="button primary" onClick={()=>go("compare")}>Compare now →</button></div>}{toast&&<div role="status" className="toast">{toast}</div>}{detail&&<Detail v={detail} onClose={()=>setDetail(null)} onEstimate={()=>{setPrefill(detail);setDetail(null);go("estimate")}}/>}</div>
 }
 createRoot(document.getElementById("root")!).render(<App/>);

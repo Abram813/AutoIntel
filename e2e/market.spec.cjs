@@ -6,7 +6,7 @@ const fs=require('node:fs');
 let bridge,pending,rl;
 test.beforeAll(async()=>{
  if(!fs.existsSync('data/processed/market.sqlite'))throw Error('Run real historical snapshot pipeline before E2E.');
- bridge=spawn(process.env.AUTOINTEL_PYTHON||'python3',['-u','-m','scripts.asgi_bridge'],{cwd:process.cwd(),env:{...process.env,OMP_NUM_THREADS:'2',OPENBLAS_NUM_THREADS:'2',VECLIB_MAXIMUM_THREADS:'2'},stdio:['pipe','pipe','inherit']});
+ bridge=spawn(process.env.AUTOINTEL_PYTHON||'python3',['-u','-m','scripts.asgi_bridge'],{cwd:process.cwd(),env:{...process.env,OMP_NUM_THREADS:'2',OPENBLAS_NUM_THREADS:'2',VECLIB_MAXIMUM_THREADS:'2',AUTOINTEL_LIVE_ENABLED:'0',AUTOINTEL_VISION_ENABLED:'0'},stdio:['pipe','pipe','inherit']});
  pending=[];
  rl=readline.createInterface({input:bridge.stdout});
  rl.on('line',line=>{const next=pending.shift();if(next){const res=JSON.parse(line);res.error?next.reject(new Error(res.error)):next.resolve(res)}});
@@ -89,6 +89,36 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await expect(page.locator('.recommendation').first()).toBeVisible({timeout:30000});
  await page.getByRole('button',{name:'Data & methodology',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Prediction uncertainty by estimated price'})).toBeVisible();
+ await page.getByRole('button',{name:'Buying assistant',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ await page.getByLabel('Manufacturer',{exact:true}).fill('Honda');
+ await page.getByLabel('Model',{exact:true}).fill('Accord');
+ await page.getByLabel('Trim',{exact:true}).fill('Sport');
+ await page.getByLabel('Model year',{exact:true}).fill('2018');
+ await page.getByLabel('Asking price ($)',{exact:true}).fill('14500');
+ await page.getByLabel('Mileage (mi)',{exact:true}).fill('82000');
+ await page.getByLabel('State (two letters)',{exact:true}).fill('WA');
+ await page.getByLabel('Seller description (optional)',{exact:true}).fill('Example input for test: seller mentions rust on exhaust.');
+ await page.getByRole('button',{name:'Analyze asking price',exact:true}).click();
+ await expect(page.locator('.buyer-verdict')).toContainText('2018 Honda Accord Sport',{timeout:30000});
+ await expect(page.getByRole('heading',{name:'Historical asking-price matches'})).toBeVisible();
+ await expect(page.locator('.buyer-flag')).toContainText('rust on exhaust');
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'test-results/buyer-analysis-desktop.png'});
+ await page.getByRole('button',{name:'Live search',exact:true}).click();
+ await expect(page.getByText('Live inventory is not enabled.',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Search live listings'})).toBeDisabled();
+ await page.getByRole('button',{name:'Photo inspection',exact:true}).click();
+ await expect(page.getByText('AI review is not configured.',{exact:true})).toBeVisible();
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=30;c.height=20;const ctx=c.getContext('2d');ctx.fillStyle='#556655';ctx.fillRect(0,0,30,20);return c.toDataURL('image/png').split(',')[1]});
+ await page.locator('input[type=file]').setInputFiles({name:'test-fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await expect(page.getByAltText('Uploaded vehicle photo 1')).toBeVisible();
+ await page.getByLabel('Photo 1 view').selectOption('underbody');
+ await expect(page.getByRole('button',{name:'Run photo review'})).toBeDisabled();
+ await page.getByRole('button',{name:'Remove',exact:true}).click();
+ await expect(page.getByAltText('Uploaded vehicle photo 1')).toHaveCount(0);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'test-results/buyer-photos-desktop.png'});
  // Reuse the tested context: single-process Chromium may exit between contexts on restricted Macs.
 
  await page.setViewportSize({width:390,height:844});
@@ -103,5 +133,9 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
  expect(overflow).toBe(false);
  await page.screenshot({path:'test-results/market-mobile.png',fullPage:false});
+ await page.getByRole('button',{name:'Buying assistant',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)).toBe(false);
+ await page.screenshot({path:'test-results/buyer-mobile.png'});
  expect(errors).toEqual([]);
 });

@@ -1,65 +1,73 @@
 {
   "marketplace (first 24)": {
-    "first_ms": 424.48,
-    "median_ms": 275.31,
-    "min_ms": 271.03,
-    "max_ms": 276.33,
+    "first_ms": 427.32,
+    "median_ms": 271.91,
+    "min_ms": 266.05,
+    "max_ms": 275.98,
     "response_bytes": 11009,
     "repeats": 5
   },
   "filtered search": {
-    "first_ms": 30.7,
-    "median_ms": 28.61,
-    "min_ms": 27.41,
-    "max_ms": 28.92,
+    "first_ms": 33.03,
+    "median_ms": 29.37,
+    "min_ms": 28.24,
+    "max_ms": 29.92,
     "response_bytes": 10499,
     "repeats": 5
   },
   "facets (Honda)": {
-    "first_ms": 828.89,
-    "median_ms": 0.54,
-    "min_ms": 0.49,
-    "max_ms": 0.95,
+    "first_ms": 826.7,
+    "median_ms": 0.5,
+    "min_ms": 0.48,
+    "max_ms": 0.68,
     "response_bytes": 14244,
     "repeats": 5
   },
   "trim facets (Honda Accord)": {
-    "first_ms": 828.14,
-    "median_ms": 0.59,
-    "min_ms": 0.51,
-    "max_ms": 0.7,
+    "first_ms": 811.78,
+    "median_ms": 0.51,
+    "min_ms": 0.46,
+    "max_ms": 0.64,
     "response_bytes": 14608,
     "repeats": 5
   },
   "trim search (Honda Accord Sport)": {
-    "first_ms": 2.33,
-    "median_ms": 1.96,
-    "min_ms": 1.76,
-    "max_ms": 2.58,
+    "first_ms": 2.16,
+    "median_ms": 1.95,
+    "min_ms": 1.83,
+    "max_ms": 2.0,
     "response_bytes": 11032,
     "repeats": 5
   },
   "market analytics (all)": {
-    "first_ms": 1113.03,
-    "median_ms": 0.73,
-    "min_ms": 0.7,
-    "max_ms": 0.89,
+    "first_ms": 1107.35,
+    "median_ms": 0.91,
+    "min_ms": 0.77,
+    "max_ms": 1.06,
     "response_bytes": 37955,
     "repeats": 5
   },
   "market analytics (Honda)": {
-    "first_ms": 142.02,
-    "median_ms": 0.73,
-    "min_ms": 0.69,
-    "max_ms": 0.99,
+    "first_ms": 149.49,
+    "median_ms": 0.66,
+    "min_ms": 0.65,
+    "max_ms": 0.83,
     "response_bytes": 34365,
     "repeats": 5
   },
+  "manual buyer assessment": {
+    "first_ms": 101.39,
+    "median_ms": 36.87,
+    "min_ms": 32.85,
+    "max_ms": 42.13,
+    "response_bytes": 2231,
+    "repeats": 5
+  },
   "estimate including explanations": {
-    "first_ms": 98.17,
-    "median_ms": 34.1,
-    "min_ms": 31.9,
-    "max_ms": 34.66,
+    "first_ms": 32.0,
+    "median_ms": 34.94,
+    "min_ms": 31.98,
+    "max_ms": 39.66,
     "response_bytes": 562,
     "repeats": 5
   }

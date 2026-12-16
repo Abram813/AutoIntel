@@ -189,7 +189,7 @@ npx playwright install chromium
 AUTOINTEL_PYTHON=python npm test
 python -m scripts.benchmark
 ```
-**Latest local result: 40 tests passed, one PostgreSQL integration test skipped; 94.5% executable-line hit estimate (669/708 Python package lines), TypeScript build and one comprehensive real-data desktop/mobile browser E2E passed.**
+**Latest local result: 53 tests passed, one PostgreSQL integration test skipped; 93.6% executable-line hit estimate (1,061/1,133 Python package lines), TypeScript build and one comprehensive real-data desktop/mobile browser E2E (including the buyer assistant) passed.**
 
 The E2E test forwards requests to the real ASGI application in-process, without a network listener or mock API response, and uses the shipped historical snapshot. It validates desktop filtering, dependent model and trim selections, actual predictions, saves, comparison, recommendations, analytics, methodology and mobile overflow. Screenshot evidence is in docs/screenshots. See [benchmarks](docs/benchmark.json) for actual local cold and warm in-process timings; no network or Render latency included. See [coverage diagnostic](docs/line-coverage.json) for stdlib executable-line hits; CI is configured to produce standard pytest-cov output and exercise PostgreSQL.
 
@@ -208,3 +208,58 @@ Repository: [Abram813/AutoIntel](https://github.com/Abram813/AutoIntel). Run `./
 
 ## Project documentation
 [Specification](PROJECT_SPEC.md) · [Plan](PLAN.md) · [Progress](PROGRESS.md) · [Case study & walkthrough](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Resume bullets](RESUME_BULLETS.md) · [GitHub presentation](GITHUB_PRESENTATION.md).
+
+## Buying assistant: current inventory + manual analysis
+
+Use **Buying assistant** in the navigation. Unlike Marketplace, this is a separate current-shopping workflow. You can analyze a listing immediately by entering a make/model/trim, price, mileage, year and optional title/condition/description. Pasted listing URLs are reference links only; AutoIntel never crawls them. The original historical snapshot and trained model are unchanged.
+
+![Manual listing analysis using real historical reference records](docs/screenshots/buyer-analysis-desktop.png)
+
+### Private live search (free developer evaluation)
+
+Auto.dev lists active US dealer inventory and supports ZIP/radius, make, model, trim, year, asking-price and mileage filters. Its [pricing](https://www.auto.dev/pricing) advertises 1,000 monthly API calls on Free for evaluation/small applications; its [terms](https://www.auto.dev/terms) restrict redistribution, derivative databases, competing data products, and production systems on Free. AutoIntel uses it only for an authorized private evaluation, **not** a public inventory feed, scraping target, or training dataset. See the [official listings API](https://docs.auto.dev/v2/products/vehicle-listings). A production customer-facing service would require appropriate permission and licensing. Do not assume public display or downloading/reusing seller photos is authorized.
+
+1. Create a free developer account at [Auto.dev](https://www.auto.dev/), review and accept its terms for this private use, and generate an API key in the [developer dashboard](https://www.auto.dev/dashboard/api-keys).
+2. In your own Terminal, enter the AutoIntel workspace and run:
+
+   ```bash
+   ./configure-private.command
+   ```
+
+   Enter the provider key securely at the hidden prompt. Leave the vision key blank unless separately authorized. The script writes the ignored local `.env` with owner-only permissions, preserves unrelated existing settings and generates a private access token. It does not create accounts, make provider requests, or enable billing.
+3. Run `./start.command`. In **Buying assistant**, enter the locally generated `AUTOINTEL_PRIVATE_TOKEN` (not the provider API key). Select Live search, add ZIP/radius and selections, then submit.
+4. Choose Analyze deal on a returned provider listing. Verify the seller's original listing page and asking price. Current comparison uses the first page of nearby same-make/model and supplied-trim records within ±1 model year and mileage tolerance (max of 20,000 miles or 20%). It excludes the subject VIN, deduplicates by VIN, and withholds a median for fewer than five records. A missing/incomplete/removed or duplicate record is not invented or silently treated as active.
+
+Requests are explicit, capped at 20 records per page, private-token authenticated, and neither records nor provider credentials are stored in the browser or database. In-memory limits: 10 inventory requests/minute and 450 per rolling 31 days per server process, 3 photo reviews/minute and 20 per rolling day, 20 NHTSA requests/minute. These limits reset on restart and are not a durable billing guarantee; set provider account quotas/budgets. Private developer features are disabled by default on Render. Do **not** add keys to public GitHub or enable public inventory redistribution.
+
+### How the deal reasoning works
+
+- Current comparable sample, when authorized, at least 5 unique same-config records: compare ask to median and approximate empirical 25th/75th percentiles. This is an asking-price sample, not a confidence interval, transaction value or unbiased population estimate.
+- Otherwise matched historical comparables: same make/model, known derived trim where available, year/mileage band, same state if at least 5 matches or explicitly labeled nationwide fallback. Unrecognized/unspecified trims use a labeled model-level sample, not an assertion of a matching trim.
+- Otherwise validated historical model prediction only if its exact raw training label (or observed equivalent matching trim) and numeric inputs are in training support. The historical prediction interval is not calibrated for current data; omit unsupported estimates. Model sensitivity is shown independently; a >25% model/median discrepancy yields a caution.
+- The assessment says potentially low/high or within the reference range, never mechanically safe or a confirmed bargain; extremely low asking prices prompt verification. No condition-adjusted repair estimate is invented. Seller text flags quote the matched wording and surrounding context, including possible negation, for verification. Unknown title and condition remain unknown.
+
+### VIN and safety research
+
+The keyless [NHTSA vPIC API](https://vpic.nhtsa.dot.gov/api/) can decode supplied VINs to populate editable specs. The [NHTSA recall API](https://www.nhtsa.gov/nhtsa-datasets-and-apis) returns campaigns for the make/model/year, not proof of an individual vehicle's unresolved recalls. Use the separate official [VIN recall lookup](https://www.nhtsa.gov/recalls) and obtain an independent inspection. Network errors must be visible; an error or zero results is not proof of a clean safety history.
+
+### Photo inspection
+
+![Photo inspection workflow](docs/screenshots/buyer-photos-desktop.png)
+
+Upload up to four photos the user is authorized to share, label each view and review a practical inspection checklist. The browser resizes JPEGs, strips metadata and previews images locally. To enable AI observations, run the secure configuration script again and supply your own metered OpenAI API key, explicitly approve enabling it, and restart. The default is the vision-capable `gpt-5-mini` model with strict JSON-schema output ([vision API](https://developers.openai.com/api/docs/guides/images-vision), [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)); ChatGPT Plus is not API credit. Costs depend on provider usage.
+
+The photo route requires explicit submission consent, a private token, bounded validated JPEG payloads, no persistence by AutoIntel, and requests `store:false` from the API (provider terms/retention still apply). It reports evidence per photo/location, qualitative visible-pattern confidence, missing views, and inspection follow-ups. No accuracy or calibrated confidence metrics exist yet. It cannot validate structural rust, tampering, collision history, mechanical faults, or roadworthiness from images. Do not submit dealer photos without permission for external processing; open the source listing and upload only authorized photos. Review AI evidence alongside price reasoning, not as an automated risk-adjusted valuation.
+
+### Buyer HTTP API
+
+| Endpoint | Use |
+| --- | --- |
+| GET `/api/buyer/capabilities` | Integration availability (no credentials returned) |
+| POST `/api/buyer/analyze` | Manual input, exact matched historical comparisons, supported prediction, transparent price category, seller wording flags and checklist; optional private current comparables |
+| POST `/api/buyer/live` | Private current search; requires `X-AutoIntel-Token` |
+| GET `/api/buyer/vin/{vin}` | NHTSA VIN specifications |
+| GET `/api/buyer/recalls?make=Honda&model=Accord&year=2018` | NHTSA model-year campaigns |
+| POST `/api/buyer/photos` | Private authorized JPEG review; requires token and consent |
+
+The historical browsing/analytics APIs remain unchanged. Live and vision credentials were not available for the development environment; contract tests use isolated synthetic responses only and do not seed, train, or display fabricated listings as real. A real NHTSA request from the restricted development environment failed; production-network verification remains pending. No real AI photo accuracy is claimed. The measured manual-buyer API benchmark (18 real historical comparison records for a test input) was 101.39 ms first response and 36.87 ms median of five later in-process requests; this excludes network and deployment latency.
