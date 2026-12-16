@@ -1,4 +1,8 @@
-# Progress log
-- Workspace inspected; new isolated repository on main created.
-- Verified upstream Kaggle dataset page lists CC0 public domain. Shell DNS cannot resolve Kaggle; actual source CSV requested. No data or model metrics will be fabricated.
-- Offline environment has pandas, NumPy, scikit-learn, Starlette, Uvicorn and React build tools in a neighboring project's environment. Use read-only shared dependencies for local verification only; installation instructions are independent.
+# Progress log — December 15, 2026
+- New repository initialized on main and linked to verified empty public Abram813/AutoIntel repository. User authorized publishing sanitized snapshot and free Render deployment.
+- Verified CC0-labeled upstream dataset; user downloaded 1.1 GB CSV. Raw file moved to git-ignored data/raw/vehicles.csv.
+- Built and ran ETL on actual 295,451 rows; retained 163,150. No invented listings. Date window Sep 30–Nov 3, 2026.
+- Four model candidates fit; validation-selected HGB, final retrospective test MAE $3,770.03, RMSE $6,731.56, R² 0.7299 on 26,097 records. Retained initial evaluation; calibrated heterogeneous intervals and flagged 779 anomaly prices, 25,318 scored holdout records.
+- Built and verified SQLite snapshot and compressed checksum-verified 23.2 MiB release; sanitized structured data, no seller details or raw labels matching contact/VIN patterns. Portable PostgreSQL schema/loader and CI test included; PG service unavailable locally.
+- Implemented all six major product workflows using actual records and API. Production TypeScript build passed. Real-snapshot browser E2E completed successfully on desktop and mobile using ASGI bridge; screenshots in docs. 23 unit/integration tests passed, one PostgreSQL integration test skipped. Local executable-line hit estimate: 93.5% (534/571 lines; not pytest-cov branch coverage). One comprehensive browser E2E passed across desktop/mobile. In-process benchmark recorded.
+- Dockerfile, Render blueprint, CI and start/publish scripts prepared. Local Uvicorn socket binding, Docker runtime and network DNS are restricted; GitHub push and Render API could not be performed. No live URL or deploy success claimed. User must run publish.command in normal Terminal or connect Render via Blueprint. CI, actual PostgreSQL and Linux Docker runtime not yet verified.

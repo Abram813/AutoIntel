@@ -1,0 +1,13 @@
+.git
+.venv
+node_modules
+data
+dist
+test-results
+playwright-report
+docs
+tests
+e2e
+**/__pycache__
+.env*
+*.csv

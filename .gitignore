@@ -18,3 +18,5 @@ test-results/
 # Local dependency symlink and root-level dataset downloads
 node_modules
 /vehicles.csv
+
+coverage.xml

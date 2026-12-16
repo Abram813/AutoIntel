@@ -1,0 +1,11 @@
+# Versions used to train the committed artifact. Keep identical when serving joblib.
+pandas==2.3.3
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+threadpoolctl==3.7.0
+starlette==1.10.0
+uvicorn==0.54.0
+pydantic==2.14.3
+psycopg[binary]>=3.2,<4

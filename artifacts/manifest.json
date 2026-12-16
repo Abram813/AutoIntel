@@ -1,0 +1,22 @@
+{
+  "archive_sha256": "d2f42564d44fad07eb256f6a3f7f2fd2c713af7a34fc2f2c62803085a91a261e",
+  "archive_bytes": 24374188,
+  "source_url": "https://www.kaggle.com/datasets/austinreese/craigslist-carstrucks-data",
+  "license": "CC0 1.0 (as published by dataset uploader)",
+  "input_sha256": "ee23f0e77ba5315ab693d9f49de0885c4043a141a2c056059eb043fca33b2c38",
+  "clean_rows": 163150,
+  "scored_holdout_rows": 25318,
+  "files": {
+    "market.sqlite": "3de1694badd1540603b3706faeb9cf746d19d6bf5f3156b01536ff7d4995b091",
+    "model.joblib": "c13ee9337fe5dfcc869eb61cbe5853a5e807e58bd9c4f4ea4bb85189bd3f72e1",
+    "quality.json": "82bdc908c66018818f790c9699253d3b3e911ac3d0ade955b3fefe903e061deb",
+    "model_report.json": "a385a9e317ac27297d218c36a5f03616c1979cf00fbf88d8a773df4c24820fa3"
+  },
+  "artifact_versions": {
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "pandas": "2.3.3",
+    "joblib": "1.6.0"
+  }
+}

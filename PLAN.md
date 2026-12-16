@@ -1,7 +1,11 @@
 # Delivery plan
-1. Verify source and download route; establish project structure.
-2. ETL, schema, data quality notes; create reproducible snapshot.
-3. Chronological validation, compare models, calibrate and evaluate.
-4. Relational API for catalog, comparisons, stats and predictions.
-5. Responsive React interface, shortlist, discovery, charts.
-6. Tests, production build, smoke test, deployment config and portfolio docs.
+- [x] Verify source and initialize repository.
+- [x] Clean/validate real data, normalized schema and reproducible snapshot.
+- [x] Chronological validation, model comparison, calibration, evaluation and data-quality report.
+- [x] REST API and six responsive product pages.
+- [x] Real API tests, local build, desktop/mobile browser workflow, performance and coverage diagnostics.
+- [x] Release packaging, Docker, Render Blueprint, GitHub Actions configuration.
+- [x] Documentation, case study, interview prep and screenshots.
+- [ ] Push intended local main history (blocked by development shell DNS).
+- [ ] Create or connect free Render web service and verify live URL/deploy commit (blocked by Render API DNS).
+- [ ] Verify CI/actual PostgreSQL and container build when network/runtime available.
