@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Match the runner images published for the pinned Python runtime.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17

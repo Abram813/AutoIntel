@@ -196,7 +196,11 @@ The E2E test forwards historical, manual-analysis and unsupported-source request
 ## Deployment
 The app requires a web service, **not** a static site. The Dockerfile builds the React app, installs the training-compatible Python runtime and restores the sanitized snapshot during build. It runs a single Uvicorn worker on Render's PORT and does not train at boot. `render.yaml` defines free Docker web service, main, health path and autoDeployTrigger: commit.
 
-Repository: [Abram813/AutoIntel](https://github.com/Abram813/AutoIntel). Run `./publish.command` in a local Terminal with GitHub and Render CLI authenticated. It pushes the reviewed local main commits and checks the active Render workspace before creating a free service. If the GitHub integration is not connected, use Render Dashboard → New → Blueprint, select Abram813/AutoIntel and choose the free plan. Confirm main, auto-deploy, health check, and actual deployed commit. Free service cold starts are expected. No paid resources are required; the local build environment cannot access the GitHub or Render network, so live deployment was not verified by the developer agent.
+Repository: [Abram813/AutoIntel](https://github.com/Abram813/AutoIntel) · [Hosted AutoIntel](https://autointel-abram.onrender.com) · [Health endpoint](https://autointel-abram.onrender.com/api/health).
+
+Render service `autointel-abram` is a free Docker web service in Oregon, connected to GitHub `main` with automatic deploys on commit and `/api/health` as its health check. The public deployment uses the sanitized historical snapshot; private listing imports, live inventory, and vision credentials are deliberately not configured on the hosted instance. Free service cold starts are expected. No paid resources are required.
+
+To publish a meaningful tested update, push or merge it to `main` and check the Render deployment status and GitHub Actions. `./publish.command` can push reviewed local commits and check the active Render workspace for the existing service; do not create another service. To provision a separate authorized environment, use the reviewed `render.yaml` Blueprint. Confirm the deployed commit and health endpoint after each release.
 
 ## Limitations and future improvements
 - Snapshot represents Craigslist listings, not the entire US used-car market, active inventory, or verified transactions.
