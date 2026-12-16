@@ -99,12 +99,12 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await expect(page.getByLabel('Manufacturer',{exact:true})).toHaveValue('honda');
  await expect(page.getByLabel('Asking price ($)',{exact:true})).toHaveValue('');
  await page.getByText('Why this import was limited',{exact:true}).click();
- await expect(page.getByText('The vehicle title was suggested from the URL itself',{exact:false})).toBeVisible();
+ await expect(page.locator('.buyer-analysis-layout').getByText('The vehicle title was suggested from the URL itself',{exact:false})).toBeVisible();
  await page.getByLabel('Listing URL (optional)').fill('');
  // Isolated frontend contract fixture: external page/image is not contacted.
  const fixtureUrl='https://dealer.example/test-listing';
  const fixturePhoto=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=20;c.height=20;return c.toDataURL('image/png')});
- await page.route('**/api/buyer/import',async route=>{await new Promise(r=>setTimeout(r,600));await route.fulfill({json:{status:'matched',url:fixtureUrl,fields:{make:'Honda',model:'Accord',trim:'Sport',year:2018,mileage:82000,asking_price:14500},provenance:{make:'Seller structured page'},photos:[{ticket:'fixture-ticket',source:'Listing page',inspection_allowed:true}],warnings:[],related_url:'',retrieved_at:'2026-12-16T00:00:00Z'}})});
+ await page.route('**/api/buyer/import',async route=>{await new Promise(r=>setTimeout(r,600));await route.fulfill({json:{status:'matched',url:route.request().postDataJSON().url,fields:{make:'Honda',model:'Accord',trim:'Sport',year:2018,mileage:82000,asking_price:14500},provenance:{make:'Seller structured page'},photos:[{ticket:'fixture-ticket',source:'Listing page',inspection_allowed:true}],warnings:[],related_url:'',retrieved_at:'2026-12-16T00:00:00Z'}})});
  await page.route('**/api/buyer/import/photo',async route=>{expect(route.request().postDataJSON()).toEqual({ticket:'fixture-ticket',permission:true});await route.fulfill({json:{data:fixturePhoto,source:'Listing page',inspection_allowed:true}})});
  await page.getByLabel('Listing URL (optional)').fill(fixtureUrl);
  await page.getByRole('button',{name:'Fill from listing link'}).click();
@@ -117,9 +117,34 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.getByRole('button',{name:'Load listing photos'}).click();
  await expect(page.getByAltText('Imported vehicle photo 1')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run photo review'})).toBeDisabled();
+ // Photo-first URL path loads the first permitted set automatically, independently
+ // of the price form, and never sends images to vision without separate consent.
+ await page.getByLabel('Vehicle listing URL').fill('https://dealer.example/another-listing');
+ await expect(page.getByAltText('Imported vehicle photo 1')).toHaveCount(0);
+ await page.getByLabel('I have permission to retrieve these photos.').check();
+ await page.getByRole('button',{name:'Find listing photos'}).click();
+ await expect(page.getByRole('button',{name:'Finding listing photos…'}).locator('.button-spinner')).toBeVisible();
+ await expect(page.getByAltText('Imported vehicle photo 1')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Run photo review'})).toBeDisabled();
+ await page.getByRole('button',{name:'Remove',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Load listing photos'})).toBeEnabled();
+ await page.getByRole('button',{name:'Load listing photos'}).click();
+ await expect(page.getByAltText('Imported vehicle photo 1')).toBeVisible();
+ await page.unroute('**/api/buyer/import');
+ await page.getByLabel('Vehicle listing URL').fill('https://www.facebook.com/marketplace/item/1234567890/');
+ await page.getByRole('button',{name:'Find listing photos'}).click();
+ await expect(page.getByText('Automatic photo import unavailable')).toBeVisible();
+ await expect(page.getByRole('link',{name:'Open original listing'})).toBeVisible();
+ // User-selected clipboard image, no site automation or image proxy.
+ await page.locator('.buyer-split .capture-drop').evaluate((el,data)=>{
+   const bytes=Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0));
+   const transfer=new DataTransfer();transfer.items.add(new File([bytes],'clipboard.png',{type:'image/png'}));
+   el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,clipboardData:transfer}));
+ },fixturePhoto);
+ await expect(page.getByAltText('Uploaded vehicle photo 1')).toBeVisible();
  await page.getByRole('button',{name:'Analyze listing',exact:true}).click();
  await page.getByLabel('Listing URL (optional)').fill('');
- await page.unroute('**/api/buyer/import');await page.unroute('**/api/buyer/import/photo');
+ await page.unroute('**/api/buyer/import/photo');
  await page.getByText('Paste listing text instead',{exact:true}).click();
  await page.getByLabel('Listing title and details',{exact:true}).fill('2018 Honda Accord Sport Sedan 4D\n$14,500\nDriven 82,000 miles\nAutomatic transmission\nClean title');
  await page.getByRole('button',{name:'Fill from pasted text'}).click();
@@ -151,7 +176,7 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.getByRole('button',{name:'Photo inspection',exact:true}).click();
  await expect(page.getByText('AI review is not configured.',{exact:true})).toBeVisible();
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=30;c.height=20;const ctx=c.getContext('2d');ctx.fillStyle='#556655';ctx.fillRect(0,0,30,20);return c.toDataURL('image/png').split(',')[1]});
- await page.locator('input[type=file]').setInputFiles({name:'test-fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.locator('.buyer-split input[type=file]').setInputFiles({name:'test-fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await expect(page.getByAltText('Uploaded vehicle photo 1')).toBeVisible();
  await page.getByLabel('Photo 1 view').selectOption('underbody');
  await expect(page.getByRole('button',{name:'Run photo review'})).toBeDisabled();
@@ -210,6 +235,34 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.getByRole('button',{name:'Read screenshot & fill'}).click();
  await expect(page.getByLabel('Manufacturer',{exact:true})).toHaveValue('Toyota');
  await expect(page.getByLabel('Mileage (mi)',{exact:true})).toHaveValue('221000');
+ // A controlled provider contract verifies that retrieved photos go to vision
+ // only after explicit consent. These are synthetic images, not real reports.
+ let submitted=0;
+ await page.route('**/api/buyer/import',async route=>route.fulfill({json:{status:'matched',url:route.request().postDataJSON().url,fields:{year:1991,make:'Toyota',model:'MR2'},provenance:{},photos:[{ticket:'auction-fixture',source:'Listing page',inspection_allowed:true}],warnings:[],related_url:'',retrieved_at:'2026-12-16T00:00:00Z'}}));
+ await page.route('**/api/buyer/import/photo',async route=>route.fulfill({json:{data:fixturePhoto,source:'Listing page',inspection_allowed:true}}));
+ await page.route('**/api/buyer/photos',async route=>{
+   submitted++;const payload=route.request().postDataJSON();
+   expect(payload.consent).toBe(true);expect(payload.vehicle).toBe('1991 Toyota MR2');
+   expect(payload.photos).toHaveLength(1);expect(payload.photos[0].data).toMatch(/^data:image\/jpeg;base64,/);
+   expect(payload.photos[0].view).toBe('underbody');
+   await route.fulfill({json:{photo_count:1,model:'Test-only vision contract',observations:[{photo:1,category:'corrosion',location:'Fixture area',evidence:'Synthetic test observation',confidence:'low',next_step:'Request independent inspection'}],missing_views:['Engine bay'],limitations:['Synthetic contract only'],disclaimer:'Not a diagnosis.'}});
+ });
+ await page.getByRole('button',{name:'Photo inspection',exact:true}).click();
+ await page.getByLabel('Vehicle listing URL').fill('https://carsandbids.com/auctions/test-fixture/1991-toyota-mr2');
+ await page.getByLabel('I have permission to retrieve these photos.').check();
+ await page.getByRole('button',{name:'Find listing photos'}).click();
+ await expect(page.getByAltText('Imported vehicle photo 1')).toBeVisible();
+ expect(submitted).toBe(0);
+ await page.getByLabel('Photo 1 view').selectOption('underbody');
+ await expect(page.getByRole('button',{name:'Run photo review'})).toBeDisabled();
+ await page.getByText('I have permission to submit these photos,',{exact:false}).click();
+ await page.getByRole('button',{name:'Run photo review'}).click();
+ await expect(page.getByText('Synthetic test observation',{exact:false})).toBeVisible();
+ expect(submitted).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)).toBe(false);
+ await page.setViewportSize({width:1440,height:960});
+ await page.getByLabel('Vehicle listing URL').fill('');
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'test-results/buyer-photos-desktop.png'});
  expect(errors).toEqual([]);
 });

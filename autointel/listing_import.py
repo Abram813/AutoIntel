@@ -161,7 +161,7 @@ class NoStructuredVehicle(b.BuyerError):
 class StructuredHTML(HTMLParser):
     def __init__(self): super().__init__(convert_charrefs=True); self.blocks=[]; self.active=False; self.parts=[]
     def handle_starttag(self,tag,attrs):
-        if tag=='script' and dict(attrs).get('type','').split(';')[0].strip().lower()=='application/ld+json':
+        if tag=='script' and (dict(attrs).get('type') or '').split(';')[0].strip().lower()=='application/ld+json':
             self.active=True; self.parts=[]
     def handle_data(self,data):
         if self.active: self.parts.append(data)
@@ -215,6 +215,10 @@ def image_urls(value,page):
 
 
 def structured_listing(raw, page, expected_vin=''):
+    # Do not import gallery metadata for an inventory page's canonical target.
+    document=ListingTextHTML(); document.feed(raw.decode('utf-8','replace'))
+    if any(not same_listing(urljoin(page,u),page) for u in document.canonicals):
+        raise b.BuyerError('Page canonical URL differs from the provided listing.',422)
     parser=StructuredHTML(); parser.feed(raw.decode('utf-8','replace'))
     nodes=[]
     for block in parser.blocks:
@@ -258,6 +262,8 @@ def structured_listing(raw, page, expected_vin=''):
     prices={number(o.get('price'),500,500000) for o in offers if isinstance(o,dict) and str(o.get('priceCurrency','')).upper()=='USD' and not str(o.get('availability','')).rsplit('/',1)[-1] in ('SoldOut','OutOfStock','Discontinued')}
     prices.discard(None)
     if len(prices)==1: fields['asking_price']=prices.pop()
+    if not fields.get('vin') and not all(k in fields for k in ('make','model','year')):
+        raise b.BuyerError('Structured metadata does not establish a single recognizable vehicle.',422)
     # Keep seller description manual; it can contain contact information.
     return fields,image_urls(n.get('image'),page)
 
@@ -270,7 +276,7 @@ class ListingTextHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True); self.stack=[]; self.visible=[]; self.headings=[]; self.canonicals=[]; self.h1=None
     def handle_starttag(self,tag,attrs):
-        attrs=dict(attrs)
+        attrs={key:value or '' for key,value in attrs}
         if tag=='link' and 'canonical' in attrs.get('rel','').lower().split() and attrs.get('href'):self.canonicals.append(attrs['href'])
         blocked=any(x[1] for x in self.stack) or tag in self.skip_tags or 'hidden' in attrs or attrs.get('aria-hidden')=='true' or bool(re.search(r'display\s*:\s*none|visibility\s*:\s*hidden',attrs.get('style',''),re.I))
         if tag not in self.void_tags:self.stack.append((tag,blocked))
@@ -288,6 +294,66 @@ class ListingTextHTML(HTMLParser):
         if any(x[1] for x in self.stack):return
         self.visible.append(data+' ')
         if self.h1 is not None:self.h1.append(data)
+
+
+# Only media explicitly marked as part of the vehicle/listing/auction gallery.
+# Never harvest every image on a page (logos, related cars, user avatars).
+class VehicleGalleryHTML(HTMLParser):
+    gallery = re.compile(r'(?:^|[\s_-])(?:vehicle|listing|auction|car)[\s_-]+(?:photo[s]?|image[s]?|gallery)(?:$|[\s_-])|(?:^|[\s_-])(?:photo|image)[\s_-]+gallery(?:$|[\s_-])', re.I)
+    unwanted = re.compile(r'(?:^|[\s_-])(?:related|recommended|similar|sponsored|advertisement|logo|avatar|profile|thumbnail[s]?)(?:$|[\s_-])', re.I)
+
+    def __init__(self, page):
+        super().__init__(convert_charrefs=True)
+        self.page=page; self.stack=[]; self.images=[]
+
+    def handle_starttag(self,tag,attrs):
+        a={key:value or '' for key,value in attrs}
+        marker=' '.join(a.get(key,'') for key in ('id','class','data-testid','data-gallery','role'))
+        gallery=bool(self.gallery.search(marker)) or 'data-vehicle-photo' in a or 'data-listing-photo' in a
+        inherited=any(x[1] for x in self.stack)
+        blocked=any(x[2] for x in self.stack) or tag in ListingTextHTML.skip_tags or 'hidden' in a or a.get('aria-hidden')=='true' or bool(self.unwanted.search(marker)) or bool(re.search(r'display\s*:\s*none|visibility\s*:\s*hidden',a.get('style',''),re.I))
+        active=gallery or inherited
+        if tag not in ListingTextHTML.void_tags:self.stack.append((tag,active,blocked))
+        if blocked or not active or len(self.images)>=32:return
+        url=''
+        if tag=='a':
+            href=a.get('href','')
+            if re.search(r'\.(?:jpe?g|png|webp)(?:$|[?#])',href,re.I):url=href
+        elif tag in ('img','source'):
+            url=next((a[key] for key in ('data-full','data-full-size','data-original','data-zoom-image') if a.get(key)), '')
+            if not url:
+                # Choose the largest advertised variant instead of downloading
+                # every thumbnail/resolution of the same photograph.
+                candidates=[]
+                for entry in (a.get('data-srcset') or a.get('srcset','')).split(',')[:32]:
+                    match=re.fullmatch(r'\s*(\S+)\s+(\d+(?:\.\d+)?)[wx]\s*',entry)
+                    if match:candidates.append((float(match[2]),match[1]))
+                if candidates:url=max(candidates)[1]
+            if not url:url=next((a[key] for key in ('data-src','data-lazy-src','src') if a.get(key)), '')
+        for absolute in image_urls(url,self.page):
+            if absolute not in self.images:self.images.append(absolute)
+
+    def handle_endtag(self,tag):
+        pos=next((i for i in range(len(self.stack)-1,-1,-1) if self.stack[i][0]==tag),None)
+        if pos is not None:self.stack=self.stack[:pos]
+
+    def handle_startendtag(self,tag,attrs):
+        self.handle_starttag(tag,attrs)
+        if tag not in ListingTextHTML.void_tags:self.handle_endtag(tag)
+
+
+def gallery_images(raw,page):
+    parser=VehicleGalleryHTML(page)
+    parser.feed(raw.decode('utf-8','replace'))
+    return parser.images
+
+
+def source_kind(host, path=''):
+    if host=='facebook.com' or host.endswith('.facebook.com') or host=='fb.com' or host.endswith('.fb.com'):
+        return 'marketplace'
+    if host=='carsandbids.com' or host.endswith('.carsandbids.com') or host=='bringatrailer.com' or host.endswith('.bringatrailer.com') or path.startswith(('/auctions/','/auction/')):
+        return 'auction'
+    return 'listing'
 
 
 def text_listing(raw,page,expected_vin=''):
@@ -365,7 +431,7 @@ def image_data(q):
 
 def import_listing(q,token):
     authorize(token); b.reserve('listing-import',8)
-    url=checked_url(q.url); host=urlsplit(url).hostname; vin=extract_vin(url)
+    url=checked_url(q.url); parsed=urlsplit(url); host=parsed.hostname; kind=source_kind(host,parsed.path); vin=extract_vin(url)
     supplied=valid_vin(q.vin)
     if q.vin and not supplied: raise b.BuyerError('Enter a valid VIN or clear the optional VIN field.')
     if supplied and vin and supplied!=vin: raise b.BuyerError('The VIN in the link and entered VIN disagree. Verify the vehicle.',422)
@@ -383,11 +449,21 @@ def import_listing(q,token):
                 data,images=structured_listing(raw,url,vin);source='Seller structured page'
             except NoStructuredVehicle:
                 data,images=text_listing(raw,url,vin);source='Authorized seller static text; verify title and labeled specs'
+            # Never confuse an auction bid or historical hammer price with an asking price.
+            if kind=='auction':
+                data.pop('asking_price',None)
+                warnings.append('Auction bids and historical auction results are not treated as asking prices.')
             merge(data,source); matched=True; vin=vin or fields.get('vin','')
+            # Verified single vehicle first, then supplement JSON-LD photos with
+            # explicitly marked static gallery images. Avoid unrelated inventory.
+            images=list(dict.fromkeys(images+gallery_images(raw,url)))
             photos=make_candidates(images,'Listing page',allowed|hosts('AUTOINTEL_IMPORT_IMAGE_HOSTS'))
             if images and not photos: warnings.append('Seller photo hosts are not approved for automated retrieval.')
         except b.BuyerError as e: warnings.append(str(e))
-    else: warnings.append('Direct page access is not enabled for this website. AutoIntel will not bypass source restrictions.')
+    else:
+        warnings.append('Direct page access is not enabled for this website. AutoIntel will not bypass source restrictions.')
+        if kind=='marketplace':warnings.append('Facebook Marketplace requires authorized automated access. Open the listing and add individual vehicle photos you have permission to process.')
+        elif kind=='auction':warnings.append('Auction galleries require source authorization. Open the original auction and add permitted vehicle photos; auction bids are not asking prices.')
     if vin:
         merge({'vin':vin},'VIN from link or entered by user; confirm on listing')
         if b.enabled('live'):
@@ -396,7 +472,7 @@ def import_listing(q,token):
                 payload=b.fetch_json(b.AUTO_URL+'/'+vin,key=os.environ['AUTODEV_API_KEY']); row=payload.get('data'); item=b.normalize_listing(row)
                 if item and item['vin']==vin:
                     if same_listing(item['url'],url):
-                        merge(item,'Auto.dev exact listing URL'); matched=True
+                        merge({k:v for k,v in item.items() if kind!='auction' or k!='asking_price'},'Auto.dev exact listing URL'); matched=True
                         if not photos:
                             primary=(row.get('retailListing') or {}).get('primaryImage')
                             photos=make_candidates(image_urls(primary,url),'Auto.dev VIN gallery',PROVIDER_IMAGE_HOSTS)

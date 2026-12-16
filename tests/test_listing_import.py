@@ -165,3 +165,59 @@ def test_authorized_static_text_fallback(monkeypatch):
     assert 'asking_price' not in fields
     with pytest.raises(b.BuyerError): imp.text_listing(raw.replace(VIN.encode(),b'1HGCV1F36JA000002'),URL,VIN)
     with pytest.raises(b.BuyerError): imp.text_listing(raw.replace(b'</main>',b'<h1>2019 Toyota Camry</h1></main>'),URL,VIN)
+
+
+def test_dealer_lazy_gallery_with_unrelated_images(monkeypatch):
+    """Representative dealer detail page: labeled VIN, lazy-loaded image gallery."""
+    raw=f'''
+      <html><head><link rel="canonical" href="{URL}"></head><body>
+      <h1>Used 2018 Honda Accord Sport</h1><p>VIN: {VIN}</p>
+      <img src="/dealer-logo.jpg">
+      <section class="vehicle-photo-gallery">
+        <img src="/blank.gif" data-src="/front.jpg">
+        <img src="/small.jpg" srcset="/small.jpg 400w, /engine.jpg 1200w">
+        <a href="/underbody.webp"><span>Full size</span></a>
+        <div class="related-vehicles"><img src="/other-car.jpg"></div>
+        <img hidden src="/hidden.jpg">
+        <img src="https://unapproved.example/untrusted.jpg">
+      </section>
+      <section class="recommended"><div class="vehicle-gallery"><img src="/wrong-car.jpg"></div></section>
+      <div class="listing-gallery"><img data-full-size="/front.jpg"></div>
+      </body></html>'''.encode()
+    monkeypatch.setenv('AUTOINTEL_IMPORT_HOSTS','dealer.example')
+    monkeypatch.setattr(imp,'permitted_fetch',lambda *args:('text/html',raw))
+    result=call(URL)
+    assert result['status']=='matched'
+    assert len(result['photos'])==3
+    def unsigned_url(ticket):
+        import base64
+        encoded=ticket.split('.')[0]
+        return json.loads(base64.urlsafe_b64decode(encoded+'='*(-len(encoded)%4)))['url']
+    assert [unsigned_url(p['ticket']) for p in result['photos']]==[
+        'https://dealer.example/front.jpg','https://dealer.example/engine.jpg','https://dealer.example/underbody.webp']
+
+
+def test_auction_gallery_authorization_and_bid_is_not_asking_price(monkeypatch):
+    """Representative auction fixture; the real site is not contacted."""
+    auction='https://carsandbids.com/auctions/test-fixture/2018-honda-accord'
+    raw=html(car(image=['/exterior.jpg'])).replace(b'</html>',b'<section class="auction-gallery"><img data-src="/engine.jpg"><img src="/rust.jpg"></section></html>')
+    def fail(*args):raise AssertionError('Unapproved auction must not be fetched')
+    monkeypatch.setattr(imp,'permitted_fetch',fail)
+    unavailable=call(auction)
+    assert unavailable['status']=='manual' and not unavailable['photos']
+    assert any('Auction galleries require source authorization' in w for w in unavailable['warnings'])
+    # Only an actually authorized deployment may enable its domain; simulate that here.
+    monkeypatch.setenv('AUTOINTEL_IMPORT_HOSTS','carsandbids.com')
+    monkeypatch.setattr(imp,'permitted_fetch',lambda *args:('text/html',raw))
+    result=call(auction)
+    assert result['status']=='matched' and len(result['photos'])==3
+    assert 'asking_price' not in result['fields']
+
+
+def test_marketplace_opaque_link_never_fetched_without_authorization(monkeypatch):
+    """Facebook Marketplace has an opaque listing ID, not an embedded VIN."""
+    def fail(*args):raise AssertionError('Restricted marketplace must not be fetched')
+    monkeypatch.setattr(imp,'permitted_fetch',fail)
+    result=call('https://www.facebook.com/marketplace/item/1234567890/?ref=browse_tab')
+    assert result['status']=='manual' and not result['photos']
+    assert any('Facebook Marketplace requires authorized automated access' in w for w in result['warnings'])
