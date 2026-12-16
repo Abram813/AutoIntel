@@ -2,7 +2,7 @@
 ## Goal
 Help a US used-car shopper research historical asking prices, compare candidates, and understand a model's uncertainty. Portfolio scope: reproducible ingestion, honest ML evaluation, usable full-stack workflows, documented limitations.
 ## Requirements
-- Historical marketplace with searchable/filterable/sortable records; save and compare locally. Model text may include trim, but the source has no reliable structured trim column.
+- Historical marketplace with searchable/filterable/sortable records; save and compare locally. Dependent make/model/trim filters use conservative manufacturer-scoped model and trim parsing; the source has no reliable structured trim column, so labels are unverified and unknown trims remain unreported.
 - Estimate historical asking price with baseline, ridge linear regression, random forest and histogram gradient boosting. Select by validation MAE; report held-out MAE, RMSE, R², coverage and error slices. Split chronologically, remove duplicate VINs/fingerprints, calibrate separate from selection/test.
 - Transparent deal score compares asking price with conformal interval; only truly held-out catalog records receive scores. Custom estimates show limitations and reference-period warnings.
 - Analytics charts for price/mileage distributions, manufacturers/model, state, body type, model year and posting dates. Cross-sectional age differences are not depreciation over time.

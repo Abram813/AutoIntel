@@ -1,9 +1,9 @@
 {
   "method": "stdlib trace executable-line estimate; not pytest-cov branch coverage",
   "test_exit_code": 0,
-  "hit": 534,
-  "executable": 571,
-  "percent": 93.5,
+  "hit": 669,
+  "executable": 708,
+  "percent": 94.5,
   "modules": {
     "__init__.py": {
       "hit": 1,
@@ -11,9 +11,14 @@
       "percent": 100.0
     },
     "api.py": {
-      "hit": 142,
-      "executable": 154,
-      "percent": 92.2
+      "hit": 144,
+      "executable": 156,
+      "percent": 92.3
+    },
+    "catalog.py": {
+      "hit": 121,
+      "executable": 123,
+      "percent": 98.4
     },
     "config.py": {
       "hit": 13,
@@ -21,9 +26,9 @@
       "percent": 92.9
     },
     "db.py": {
-      "hit": 119,
-      "executable": 127,
-      "percent": 93.7
+      "hit": 131,
+      "executable": 139,
+      "percent": 94.2
     },
     "etl.py": {
       "hit": 81,

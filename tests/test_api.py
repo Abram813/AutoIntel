@@ -45,3 +45,16 @@ def test_model_and_analytics(isolated_api):
     assert query(app,"/api/facets?make=honda")[1]["model"][0]["value"]=="accord"
     code,report=query(app,"/api/model-report")
     assert code==200 and "bands" in report["interval"]
+
+def test_trim_filters(isolated_api):
+    app=isolated_api
+    code,facets=query(app,"/api/facets?make=honda&model=accord")
+    assert code==200 and facets["trim"]==[{"value":"unknown","n":160}]
+    code,rows=query(app,"/api/listings?make=honda&model=accord&trim=unknown")
+    assert code==200 and rows["total"]==160
+    assert all(v["model_text"]=="accord" and v["trim"]=="unknown" for v in rows["items"])
+    assert query(app,"/api/listings?make=honda&model=accord&trim=sport")[1]["total"]==0
+    code,analytics=query(app,"/api/analytics?make=honda&model=accord&trim=unknown")
+    assert code==200 and analytics["summary"]["n"]==160
+    code,result=query(app,"/api/discover?max_price=22000&make=honda&model=accord&trim=unknown")
+    assert code==200 and result["items"] and all(v["trim"]=="unknown" for v in result["items"])

@@ -42,3 +42,6 @@ Local measured in-process benchmarks on the real snapshot: filtered search media
 
 ## Reproduce the demo
 See README for installation, raw dataset, model artifacts, tests and deployment. Step through the UI: filter Honda, compare two actual vehicles, inspect title status, open valuation from a detail card, cross-check high/low range, choose budget and body style in discovery, then see Methodology for actual model results.
+
+### Search catalog enrichment
+The marketplace, analytics and discovery use a manufacturer-scoped, longest-match catalog to separate model families and explicit trim labels. Distinct model families such as Rogue Sport are matched before Rogue. Trim is never inferred from mileage, year or price; incomplete labels are preserved as Not reported. Of 163,150 historical records, 155,523 match a model family and 47,979 match a trim label. The original cleaned model text stays in the dimension and is the estimator feature, keeping the existing holdout results and valuation artifact unchanged. A backward-compatible schema migration fills the new columns on older snapshots without recomputing prices. These deterministic classifications are coverage counts, not measured classification accuracy.

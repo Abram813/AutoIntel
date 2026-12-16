@@ -9,6 +9,8 @@ CASES=[
     ("marketplace (first 24)","GET","/api/listings?sort=deal&limit=24",None),
     ("filtered search","GET","/api/listings?make=honda&state=wa&max_price=20000&limit=24&sort=price_asc",None),
     ("facets (Honda)","GET","/api/facets?make=honda",None),
+    ("trim facets (Honda Accord)","GET","/api/facets?make=honda&model=accord",None),
+    ("trim search (Honda Accord Sport)","GET","/api/listings?make=honda&model=accord&trim=sport&limit=24",None),
     ("market analytics (all)","GET","/api/analytics",None),
     ("market analytics (Honda)","GET","/api/analytics?make=honda",None),
     ("estimate including explanations","POST","/api/predict",{"make":"honda","model":"accord","year":2018,"mileage":75000,"asking_price":17000}),

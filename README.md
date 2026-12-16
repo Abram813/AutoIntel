@@ -6,21 +6,22 @@ AutoIntel is an end-to-end, reproducible automotive analytics product built on a
 ![Marketplace showing real historical data](docs/screenshots/market-desktop.png)
 
 ## Demo
-Explore the marketplace, filter to a make such as Honda, save a vehicle, add two to Compare, or open a listing and choose Estimate these specifications. Market analytics supports make/model/state/body filters. The Methodology page reports measured validation and test results, interval coverage, and error slices.
+Explore the marketplace, filter by Manufacturer → Model → Trim (for example Honda → Accord → Sport), save a vehicle, add two to Compare, or open a listing and choose Estimate these specifications. Marketplace, discovery, and market analytics all support dependent model and trim filters. The Methodology page reports measured validation and test results, interval coverage, and error slices.
 
 | Valuation | Analytics | Comparison |
 | --- | --- | --- |
 | ![Estimator](docs/screenshots/estimator-desktop.png) | ![Analytics](docs/screenshots/analytics-desktop.png) | ![Compare](docs/screenshots/compare-desktop.png) |
 
-[Mobile screenshot](docs/screenshots/market-mobile.png) · [Technical case study](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Evidence](docs/)
+[Trim-search screenshot](docs/screenshots/market-trim.png) · [Mobile screenshot](docs/screenshots/market-mobile.png) · [Technical case study](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Evidence](docs/)
 
 ## Results from the actual snapshot
 - 295,451 raw records → **163,150 cleaned, deduplicated records** from Sep 30–Nov 3, 2026 (UTC).
+- Manufacturer-scoped text normalization recognizes model families on 155,523 records and trim labels on 47,979 records; unrecognized trims remain Not reported. For Honda Accord alone, 2,323 records include 161 classified as Sport.
 - 26,097 independently evaluated holdout records; 25,318 receive a numeric deal score; 779 extreme price anomalies have the score withheld.
 - Histogram gradient boosting selected by validation MAE.
 - Held-out **MAE $3,770.03**, RMSE $6,731.56, R² 0.7299.
 - Predicted-price-band nominal 90% intervals covered 89.21% of the later holdout. This is a retrospective recalibration assessment, not a fresh test.
-- Full local pipeline: 39.86 s; archive: 23.2 MiB.
+- Full local pipeline: 39.86 s; archive: 23.5 MiB (after catalog enrichment).
 
 ### Validation comparison
 All candidates use the same 88,563 training records, 24,941 validation records, and fixed preprocessing learned only on training data.
@@ -103,6 +104,8 @@ erDiagram
     int id PK
     int make_id FK
     text name
+    text base_name
+    text trim_name
   }
   LOCATIONS {
     int id PK
@@ -142,7 +145,7 @@ python -m uvicorn autointel.api:app --port 8010
 Only run against a dedicated database; snapshot loading replaces the AutoIntel tables transactionally. Set live credentials securely using environment variables. The local SQLite adapter was tested; PostgreSQL integration is configured for CI but needs a provisioned instance.
 
 ## ML methodology
-The target is historical USD **asking price**. Features: model year, odometer, normalized make/model, transmission, drivetrain, body style, state, fuel, condition and title status. No price target in features, posting date only determines chronological partitions, VIN used for deduplication only. Missing categories are marked unknown. Separate days prevent temporal overlap:
+The target is historical USD **asking price**. Features: model year, odometer, normalized make and original cleaned seller model label, transmission, drivetrain, body style, state, fuel, condition and title status. No price target in features, posting date only determines chronological partitions, VIN used for deduplication only. Missing categories are marked unknown. Separate days prevent temporal overlap:
 
 | Partition | Rows | UTC date span |
 | --- | ---: | --- |
@@ -162,9 +165,9 @@ All same-origin JSON, input validated with Pydantic; SQL values parameter-bound.
 | --- | --- |
 | GET `/api/health` | Snapshot/model readiness |
 | GET `/api/meta` | Source, data quality, evaluation |
-| GET `/api/listings?make=honda&max_price=18000&sort=price_asc&limit=24` | Paginated catalog; `q, model, body, drive, transmission, state, fuel, condition, title_status`, price/year/mileage min/max, `scored,offset` |
+| GET `/api/listings?make=honda&max_price=18000&sort=price_asc&limit=24` | Paginated catalog; `q, model, trim, body, drive, transmission, state, fuel, condition, title_status`, price/year/mileage min/max, `scored,offset` |
 | GET `/api/listings/{id}` | One historical record |
-| GET `/api/facets?make=honda` | Filter options/counts |
+| GET `/api/facets?make=honda&model=accord` | Model families by make; trims by make/model; original model labels for estimator suggestions |
 | GET `/api/compare?ids=id1,id2` | One to four actual record IDs, in requested order |
 | GET `/api/analytics?make=honda&state=wa` | Filtered summary, distributions, state/model/body/year/month groups, sampled scatter |
 | GET `/api/discover?max_price=20000&max_mileage=100000&body=sedan` | Preference filters, ranking and explanations |
@@ -186,9 +189,9 @@ npx playwright install chromium
 AUTOINTEL_PYTHON=python npm test
 python -m scripts.benchmark
 ```
-**Latest local result: 23 tests passed, one PostgreSQL integration test skipped; 93.5% executable-line hit estimate (534/571 Python package lines), TypeScript build and one comprehensive real-data desktop/mobile browser E2E passed.**
+**Latest local result: 40 tests passed, one PostgreSQL integration test skipped; 94.5% executable-line hit estimate (669/708 Python package lines), TypeScript build and one comprehensive real-data desktop/mobile browser E2E passed.**
 
-The E2E test forwards requests to the real ASGI application in-process, without a network listener or mock API response, and uses the shipped historical snapshot. It validates desktop filtering, actual predictions, saves, comparison, recommendations, analytics, methodology and mobile overflow. Screenshot evidence is in docs/screenshots. See [benchmarks](docs/benchmark.json) for actual local cold and warm in-process timings; no network or Render latency included. See [coverage diagnostic](docs/line-coverage.json) for stdlib executable-line hits; CI is configured to produce standard pytest-cov output and exercise PostgreSQL.
+The E2E test forwards requests to the real ASGI application in-process, without a network listener or mock API response, and uses the shipped historical snapshot. It validates desktop filtering, dependent model and trim selections, actual predictions, saves, comparison, recommendations, analytics, methodology and mobile overflow. Screenshot evidence is in docs/screenshots. See [benchmarks](docs/benchmark.json) for actual local cold and warm in-process timings; no network or Render latency included. See [coverage diagnostic](docs/line-coverage.json) for stdlib executable-line hits; CI is configured to produce standard pytest-cov output and exercise PostgreSQL.
 
 ## Deployment
 The app requires a web service, **not** a static site. The Dockerfile builds the React app, installs the training-compatible Python runtime and restores the sanitized snapshot during build. It runs a single Uvicorn worker on Render's PORT and does not train at boot. `render.yaml` defines free Docker web service, main, health path and autoDeployTrigger: commit.
@@ -197,11 +200,11 @@ Repository: [Abram813/AutoIntel](https://github.com/Abram813/AutoIntel). Run `./
 
 ## Limitations and future improvements
 - Snapshot represents Craigslist listings, not the entire US used-car market, active inventory, or verified transactions.
-- Asking prices, trim strings, reported condition, and body style may be inaccurate. No independent structured trim or vehicle history; no seller photos copied because provenance/rights are not established.
+- Asking prices, trim strings, reported condition, and body style may be inaccurate. Trim and canonical model are derived from seller-entered model text using manufacturer-aware, longest-match rules, not VIN decoding; unknown labels are not guessed. The original sanitized model label (API `model_text`) remains searchable and is passed unchanged to the trained valuation model. No independent structured trim or vehicle history; no seller photos copied because provenance/rights are not established.
 - Duplicate detection can both miss repeated postings with missing VIN and collapse identical records. Snapshot is 35 days; price-by-year is **cross-sectional**, not true depreciation, and monthly changes reflect different cars.
 - Prediction accuracy is heterogeneous: expensive cars are substantially harder. Intervals are broad, distribution shift can reduce coverage, and model-sensitive factors are neither additive nor causal.
 - No user accounts or server-side saved items; saved vehicles stay in browser storage. Marketplace and analytics include anomaly asks as historical data; ranked discovery excludes flagged ones.
-- Future: paid/authorized live listing feed, robust make/model/trim decoding, longer longitudinal coverage, group-aware calibration, independent future-date replication, object storage artifact releases, load testing and measured product usability research.
+- Future: paid/authorized live listing feed, independent VIN/trim verification and expanded classifier coverage, longer longitudinal coverage, group-aware calibration, independent future-date replication, object storage artifact releases, load testing and measured product usability research.
 
 ## Project documentation
 [Specification](PROJECT_SPEC.md) · [Plan](PLAN.md) · [Progress](PROGRESS.md) · [Case study & walkthrough](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Resume bullets](RESUME_BULLETS.md) · [GitHub presentation](GITHUB_PRESENTATION.md).

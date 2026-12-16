@@ -8,6 +8,7 @@ import sqlite3
 import math
 from decimal import Decimal
 from .config import DATA_DIR,SOURCE_ID,SOURCE_NAME,SOURCE_URL,SOURCE_LICENSE
+from .catalog import classify
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sources (
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS sources (
 CREATE TABLE IF NOT EXISTS makes (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS models (
  id INTEGER PRIMARY KEY, make_id INTEGER NOT NULL REFERENCES makes(id),
- name TEXT NOT NULL, UNIQUE(make_id,name)
+ name TEXT NOT NULL, base_name TEXT NOT NULL DEFAULT '', trim_name TEXT NOT NULL DEFAULT '', UNIQUE(make_id,name)
 );
 CREATE TABLE IF NOT EXISTS locations (
  id INTEGER PRIMARY KEY, state TEXT NOT NULL, region TEXT NOT NULL, UNIQUE(state,region)
@@ -47,10 +48,10 @@ CREATE INDEX IF NOT EXISTS idx_valuations_score ON valuations(deal_score);
 BASE_JOIN = """FROM listings l JOIN models mo ON mo.id=l.model_id JOIN makes ma ON ma.id=mo.make_id
 JOIN locations loc ON loc.id=l.location_id"""
 JOIN = BASE_JOIN+" LEFT JOIN valuations v ON v.listing_id=l.id"
-FIELDS = """l.id,ma.name AS make,mo.name AS model,l.year,l.mileage,l.price,l.transmission,l.drive,l.body,
+FIELDS = """l.id,ma.name AS make,mo.base_name AS model,mo.trim_name AS trim,mo.name AS model_text,l.year,l.mileage,l.price,l.transmission,l.drive,l.body,
 loc.state,loc.region,l.fuel,l.condition,l.title_status,l.posted_at,
 v.estimate,v.low,v.high,v.deal_score,v.deal_category,v.difference"""
-FILTERS = {"make":"ma.name","model":"mo.name","transmission":"l.transmission","drive":"l.drive",
+FILTERS = {"make":"ma.name","model":"mo.base_name","trim":"mo.trim_name","transmission":"l.transmission","drive":"l.drive",
            "body":"l.body","state":"loc.state","fuel":"l.fuel","condition":"l.condition","title_status":"l.title_status"}
 SORTS = {"price_asc":"l.price ASC", "price_desc":"l.price DESC","mileage":"l.mileage ASC",
          "year":"l.year DESC","deal":"CASE WHEN v.deal_score IS NULL THEN 1 ELSE 0 END, v.deal_score DESC",
@@ -90,6 +91,18 @@ class Database:
         with self.connect() as conn:
             for statement in SCHEMA.split(";"):
                 if statement.strip(): conn.execute(statement)
+            # Upgrade existing, already trained snapshots without recomputing valuations.
+            if self.url:
+                columns={r["column_name"] for r in conn.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='models'").fetchall()}
+            else:
+                columns={r["name"] for r in conn.execute("PRAGMA table_info(models)").fetchall()}
+            for col in ("base_name","trim_name"):
+                if col not in columns:conn.execute(f"ALTER TABLE models ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+            cur=conn.cursor()
+            pending=cur.execute("SELECT mo.id,ma.name AS make,mo.name AS raw_model FROM models mo JOIN makes ma ON ma.id=mo.make_id WHERE mo.base_name='' OR mo.trim_name=''").fetchall()
+            if pending:
+                cur.executemany(self.sql("UPDATE models SET base_name=?,trim_name=? WHERE id=?"),[( *classify(r["make"],r["raw_model"]),r["id"]) for r in pending])
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_models_catalog ON models(make_id,base_name,trim_name)")
 
     def query(self,statement,params=()):
         if not self.exists: return []
@@ -111,7 +124,7 @@ class Database:
                 cur.execute(f"DELETE FROM {table}")
             cur.execute(self.sql("INSERT INTO sources VALUES (?,?,?,?)"),(SOURCE_ID,SOURCE_NAME,SOURCE_URL,SOURCE_LICENSE))
             cur.executemany(self.sql("INSERT INTO makes VALUES (?,?)"),[(i,m) for m,i in makes.items()])
-            cur.executemany(self.sql("INSERT INTO models VALUES (?,?,?)"),[(i,makes[m],mod) for (m,mod),i in models.items()])
+            cur.executemany(self.sql("INSERT INTO models (id,make_id,name,base_name,trim_name) VALUES (?,?,?,?,?)"),[(i,makes[m],mod,*classify(m,mod)) for (m,mod),i in models.items()])
             cur.executemany(self.sql("INSERT INTO locations VALUES (?,?,?)"),[(i,s,r) for (s,r),i in locations.items()])
             stmt=self.sql("INSERT INTO listings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             rows=((r.id,SOURCE_ID,r.id,models[(r.make,r.model)],locations[(r.state,r.region)],
@@ -138,15 +151,16 @@ class Database:
         mapping={r["id"]:r for r in rows}
         return [mapping[i] for i in ids if i in mapping]
 
-    def facets(self,make=None,search=None):
+    def facets(self,make=None,search=None,model=None):
         output={}
-        for name,col in FILTERS.items():
-            if name=="model" and not make: 
+        for name,col in {**FILTERS,"model_text":"mo.name"}.items():
+            if (name in ("model","model_text") and not make) or (name=="trim" and (not make or not model)):
                 output[name]=[];continue
-            filters={"make":make} if name=="model" and make else {}
+            filters={"make":make} if name in ("model","trim","model_text") and make else {}
+            if name=="trim":filters["model"]=model
             if name=="model" and search: filters["q"]=search
             c,p=where(filters)
-            output[name]=self.query(f"SELECT {col} AS value,COUNT(*) AS n "+BASE_JOIN+condition_sql(c)+f" GROUP BY {col} ORDER BY n DESC,value LIMIT 300",p)
+            output[name]=self.query(f"SELECT {col} AS value,COUNT(*) AS n "+BASE_JOIN+condition_sql(c)+f" GROUP BY {col} ORDER BY "+(f"CASE WHEN {col} IN ('unknown','unclassified') THEN 1 ELSE 0 END, value" if name in ("model","trim") else "n DESC,value")+" LIMIT 300",p)
         return output
 
     def analytics(self,filters):
@@ -158,7 +172,7 @@ class Database:
         price=groups("CAST(l.price / 5000 AS INTEGER)","label ASC",32)
         mileage=groups("CAST(l.mileage / 25000 AS INTEGER)","label ASC",16)
         data={"summary":summary[0] if summary else {"n":0}, "make":groups("ma.name",limit=15),
-              "model":groups("ma.name || ' ' || mo.name",limit=15),"state":groups("loc.state",limit=55),
+              "model":groups("ma.name || ' ' || mo.base_name",limit=15),"state":groups("loc.state",limit=55),
               "body":groups("l.body",limit=15),"year":groups("l.year","label ASC",100),
               "month":groups("SUBSTR(l.posted_at,1,7)","label ASC",120),
               "price_distribution":price,"mileage_price":mileage}
@@ -175,8 +189,8 @@ def where(filters):
     if filters.get("q"):
         # Escape user wildcard input; wildcard matching is explicit, SQL parameters prevent injection.
         q=filters["q"].lower().replace("!","!!").replace("%","!%").replace("_","!_")
-        clauses.append("(ma.name || ' ' || mo.name || ' ' || loc.region || ' ' || loc.state) LIKE ? ESCAPE '!'")
-        params.append("%"+q+"%")
+        clauses.append("((ma.name || ' ' || mo.name || ' ' || loc.region || ' ' || loc.state) LIKE ? ESCAPE '!' OR (ma.name || ' ' || mo.base_name || ' ' || mo.trim_name) LIKE ? ESCAPE '!')")
+        params.extend(["%"+q+"%","%"+q+"%"])
     return clauses,params
 
 def condition_sql(clauses):return " WHERE "+" AND ".join(clauses) if clauses else ""

@@ -26,6 +26,7 @@ class Filters(BaseModel):
     q:str|None=Field(None,max_length=150)
     make:str|None=Field(None,max_length=100)
     model:str|None=Field(None,max_length=150)
+    trim:str|None=Field(None,max_length=100)
     transmission:str|None=Field(None,max_length=40)
     drive:str|None=Field(None,max_length=40)
     body:str|None=Field(None,max_length=40)
@@ -104,8 +105,8 @@ def snapshot_version(database):
     return database.path.stat().st_mtime_ns if database.exists else 0
 
 @lru_cache(maxsize=64)
-def cached_facets(database,version,make,search):
-    return database.facets(make,search)
+def cached_facets(database,version,make,search,model):
+    return database.facets(make,search,model)
 
 @lru_cache(maxsize=32)
 def cached_analytics(database,version,items):
@@ -114,7 +115,8 @@ def cached_analytics(database,version,items):
 def facets(request):
     make=request.query_params.get("make","")[:100].lower() or None
     search=request.query_params.get("q","")[:150]
-    return JSONResponse(cached_facets(db,snapshot_version(db),make,search))
+    model=request.query_params.get("model","")[:150].lower() or None
+    return JSONResponse(cached_facets(db,snapshot_version(db),make,search,model))
 
 def analytics(request):
     filters=parse_filters(request)
@@ -172,7 +174,7 @@ if (DIST/"assets").is_dir():routes.append(Mount("/assets",StaticFiles(directory=
 routes.append(Route("/",index))
 @asynccontextmanager
 async def lifespan(app):
-    if db.url:
+    if db.exists:
         await run_in_threadpool(db.initialize)
     yield
 
