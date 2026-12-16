@@ -150,3 +150,18 @@ def test_http_transport_is_bounded_and_pinned(monkeypatch):
     Response.status=302
     assert imp.fetch(URL,{'dealer.example'},2,'text/html')[0]==302
     with pytest.raises(b.BuyerError,match='not configured'): imp.fetch(URL,{'other.example'},2,'text/html')
+
+
+def test_authorized_static_text_fallback(monkeypatch):
+    raw=f'''<html><head><link rel="canonical" href="{URL}"></head><body><main><h1>Used 2018 Honda Accord Sport</h1><dl><dt>VIN</dt><dd>{VIN}</dd><dt>Price</dt><dd>$15,900</dd><dt>Mileage</dt><dd>82,000 miles</dd></dl><p hidden>Price: $500</p><script>Price: $1000</script></main></body></html>'''.encode()
+    monkeypatch.setenv('AUTOINTEL_IMPORT_HOSTS','dealer.example')
+    monkeypatch.setattr(imp,'permitted_fetch',lambda *a:('text/html',raw))
+    data=call(URL)
+    assert data['status']=='matched' and data['fields']['make']=='honda' and data['fields']['trim']=='sport' and data['fields']['asking_price']==15900 and data['fields']['mileage']==82000
+    assert data['provenance']['year'].startswith('Authorized seller static text')
+    assert not data['photos']
+    conflict=raw.replace(b'</main>',b'<p>Price: $17,000</p></main>')
+    fields,_=imp.text_listing(conflict,URL,VIN)
+    assert 'asking_price' not in fields
+    with pytest.raises(b.BuyerError): imp.text_listing(raw.replace(VIN.encode(),b'1HGCV1F36JA000002'),URL,VIN)
+    with pytest.raises(b.BuyerError): imp.text_listing(raw.replace(b'</main>',b'<h1>2019 Toyota Camry</h1></main>'),URL,VIN)

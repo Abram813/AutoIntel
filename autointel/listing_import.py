@@ -16,6 +16,7 @@ from urllib.parse import urlsplit, urlunsplit, urljoin, unquote, parse_qsl
 from urllib.robotparser import RobotFileParser
 from pydantic import Field
 from . import buyer as b
+from .catalog import MODELS, classify
 
 AGENT = 'AutoIntel'
 MAX_HTML = 1_500_000
@@ -153,6 +154,10 @@ def permitted_fetch(url,allowed,limit,accept):
     return mime,raw
 
 
+class NoStructuredVehicle(b.BuyerError):
+    pass
+
+
 class StructuredHTML(HTMLParser):
     def __init__(self): super().__init__(convert_charrefs=True); self.blocks=[]; self.active=False; self.parts=[]
     def handle_starttag(self,tag,attrs):
@@ -226,6 +231,7 @@ def structured_listing(raw, page, expected_vin=''):
     if len(nodes)>1:
         exact=[n for n in nodes if isinstance(n.get('url'),str) and same_listing(urljoin(page,n['url']),page)]
         if len(exact)==1: nodes=exact
+    if not nodes: raise NoStructuredVehicle('No structured vehicle metadata found.',422)
     if len(nodes)!=1: raise b.BuyerError('No unambiguous structured vehicle listing found. Enter the details manually.',422)
     n=nodes[0]; fields={}
     if isinstance(n.get('url'),str) and not same_listing(urljoin(page,n['url']),page):
@@ -254,6 +260,68 @@ def structured_listing(raw, page, expected_vin=''):
     if len(prices)==1: fields['asking_price']=prices.pop()
     # Keep seller description manual; it can contain contact information.
     return fields,image_urls(n.get('image'),page)
+
+
+class ListingTextHTML(HTMLParser):
+    """Conservative static HTML text, not a rendered/authenticated DOM."""
+    skip_tags={'script','style','noscript','nav','footer','head','form','template','svg','iframe'}
+    block_tags={'h1','h2','h3','div','p','li','dt','dd','th','td','tr','section','article','br'}
+    void_tags={'br','hr','img','input','meta','link','source','wbr','area','base','embed','col','param','track'}
+    def __init__(self):
+        super().__init__(convert_charrefs=True); self.stack=[]; self.visible=[]; self.headings=[]; self.canonicals=[]; self.h1=None
+    def handle_starttag(self,tag,attrs):
+        attrs=dict(attrs)
+        if tag=='link' and 'canonical' in attrs.get('rel','').lower().split() and attrs.get('href'):self.canonicals.append(attrs['href'])
+        blocked=any(x[1] for x in self.stack) or tag in self.skip_tags or 'hidden' in attrs or attrs.get('aria-hidden')=='true' or bool(re.search(r'display\s*:\s*none|visibility\s*:\s*hidden',attrs.get('style',''),re.I))
+        if tag not in self.void_tags:self.stack.append((tag,blocked))
+        if blocked:return
+        if tag in self.block_tags:self.visible.append('\n')
+        if tag=='h1':self.h1=[]
+    def handle_endtag(self,tag):
+        pos=next((i for i in range(len(self.stack)-1,-1,-1) if self.stack[i][0]==tag),None)
+        if pos is None:return
+        blocked=self.stack[pos][1];self.stack=self.stack[:pos]
+        if blocked:return
+        if tag in self.block_tags:self.visible.append('\n')
+        if tag=='h1' and self.h1 is not None:self.headings.append(' '.join(' '.join(self.h1).split()));self.h1=None
+    def handle_data(self,data):
+        if any(x[1] for x in self.stack):return
+        self.visible.append(data+' ')
+        if self.h1 is not None:self.h1.append(data)
+
+
+def text_listing(raw,page,expected_vin=''):
+    parser=ListingTextHTML();parser.feed(raw.decode('utf-8','replace'))
+    if any(not same_listing(urljoin(page,u),page) for u in parser.canonicals):raise b.BuyerError('Page canonical URL differs from the provided listing.',422)
+    # Require a single explicit VIN and one recognizable vehicle title. Never
+    # combine inventory-page prices, nearby vehicles, or seller contact details.
+    lines=[' '.join(x.split()) for x in ''.join(parser.visible).splitlines() if x.strip()]
+    text='\n'.join(lines)
+    vins=set(re.findall(r'(?<![A-Z0-9])'+b.VIN_PATTERN+r'(?![A-Z0-9])',text.upper()))
+    vins={v for v in vins if v[-4:].isdigit()}
+    labeled=set(re.findall(r'(?im)^(?:vin|vehicle identification number)\s*:?\s*('+b.VIN_PATTERN+r')\b',text.upper()))
+    if len(vins)!=1 or labeled!=vins or (expected_vin and expected_vin not in vins):raise b.BuyerError('No unique explicitly labeled VIN on the authorized text page.',422)
+    title_matches=[]
+    for title in parser.headings:
+        m=re.match(r'^(?:used\s+|new\s+)?((?:19|20)\d{2})\s+(.+)$',title.strip(),re.I)
+        if not m:continue
+        year=number(m[1],1980,2100);tail=m[2].lower().strip()
+        for make in sorted(MODELS,key=len,reverse=True):
+            make_words=make.replace('-',' ');normalized=tail.replace('-',' ')
+            if normalized.startswith(make_words+' '):
+                model,trim=classify(make,normalized[len(make_words)+1:])
+                if year and model!='unclassified':title_matches.append((year,make,model,trim))
+                break
+    if len(set(title_matches))!=1:raise b.BuyerError('No unique recognizable vehicle title on the authorized text page.',422)
+    year,make,model,trim=title_matches[0];fields={'vin':next(iter(vins)),'year':year,'make':make,'model':model}
+    if trim!='unknown':fields['trim']=trim
+    # Only explicit bounded labels; duplicate conflicting values stay blank.
+    price={number(x,500,500000) for x in re.findall(r'(?im)^(?:asking price|sale price|price)\s*:?\s*\$\s*([\d,]+)(?:\.00)?\s*$',text)}
+    mileage={number(x,0,500000) for x in re.findall(r'(?im)^(?:mileage|odometer)\s*:?\s*([\d,]+)\s*(?:mi|miles)\s*$',text)}
+    for key,values in [('asking_price',price),('mileage',mileage)]:
+        values.discard(None)
+        if len(values)==1:fields[key]=values.pop()
+    return fields,[]
 
 
 def sign_image(url,source):
@@ -311,8 +379,11 @@ def import_listing(q,token):
         try:
             mime,raw=permitted_fetch(url,allowed,MAX_HTML,'text/html,application/xhtml+xml')
             if mime not in ('text/html','application/xhtml+xml'): raise b.BuyerError('Source did not return an HTML listing.',422)
-            data,images=structured_listing(raw,url,vin)
-            merge(data,'Seller structured page'); matched=True; vin=vin or fields.get('vin','')
+            try:
+                data,images=structured_listing(raw,url,vin);source='Seller structured page'
+            except NoStructuredVehicle:
+                data,images=text_listing(raw,url,vin);source='Authorized seller static text; verify title and labeled specs'
+            merge(data,source); matched=True; vin=vin or fields.get('vin','')
             photos=make_candidates(images,'Listing page',allowed|hosts('AUTOINTEL_IMPORT_IMAGE_HOSTS'))
             if images and not photos: warnings.append('Seller photo hosts are not approved for automated retrieval.')
         except b.BuyerError as e: warnings.append(str(e))

@@ -18,3 +18,7 @@
 .buyer-import-summary .buyer-list{font-size:.85rem;margin:0;padding-left:18px}
 .buyer-import-gallery h3{margin:0}
 .buyer-paste textarea{width:100%;box-sizing:border-box}
+
+.button-spinner{width:16px;height:16px;flex:0 0 16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.buyer-capture h3{font-size:14px;margin:0;color:#294338}.buyer-capture .wide{margin-top:6px}.capture-divider{height:1px;background:var(--line);margin:8px 0}.capture-drop{border:1px dashed #bed2c2;border-radius:8px;padding:12px;min-width:0;background:#fafbf8}.capture-drop input{max-width:100%;padding:6px;font-size:12px}.capture-preview{display:block;max-width:100%;max-height:260px;object-fit:contain;margin:10px auto;border-radius:6px}.capture-drop:focus{outline:2px solid #287851;outline-offset:2px}.buyer-capture .checkline{align-items:flex-start;margin:4px 0}.buyer-capture .checkline input{flex-shrink:0}.buyer-capture .button{white-space:normal}.buyer-capture .buyer-list{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.button-spinner{animation-duration:2s}}

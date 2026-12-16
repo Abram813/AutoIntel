@@ -1,9 +1,9 @@
 {
   "method": "stdlib trace executable-line estimate; not pytest-cov branch coverage",
   "test_exit_code": 0,
-  "hit": 1353,
-  "executable": 1458,
-  "percent": 92.8,
+  "hit": 1493,
+  "executable": 1606,
+  "percent": 93.0,
   "modules": {
     "__init__.py": {
       "hit": 1,
@@ -21,9 +21,9 @@
       "percent": 91.8
     },
     "buyer_routes.py": {
-      "hit": 95,
-      "executable": 101,
-      "percent": 94.1
+      "hit": 102,
+      "executable": 108,
+      "percent": 94.4
     },
     "catalog.py": {
       "hit": 121,
@@ -45,10 +45,15 @@
       "executable": 83,
       "percent": 97.6
     },
+    "listing_capture.py": {
+      "hit": 72,
+      "executable": 80,
+      "percent": 90.0
+    },
     "listing_import.py": {
-      "hit": 263,
-      "executable": 294,
-      "percent": 89.5
+      "hit": 324,
+      "executable": 355,
+      "percent": 91.3
     },
     "model.py": {
       "hit": 142,

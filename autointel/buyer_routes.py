@@ -5,6 +5,7 @@ from starlette.routing import Route
 from starlette.concurrency import run_in_threadpool
 from . import buyer as b
 from . import listing_import as importer
+from . import listing_capture as capture
 from .model import estimate
 
 def response(data,status=200):
@@ -116,6 +117,13 @@ async def import_photo(request):
         return await execute(importer.image_data,q)
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
-routes=[Route("/api/buyer/import",import_url,methods=["POST"]),Route("/api/buyer/import/photo",import_photo,methods=["POST"]),Route("/api/buyer/capabilities",capabilities),Route("/api/buyer/live",live,methods=["POST"]),
+async def import_screenshot(request):
+    try:
+        protected(request,"vision")
+        q=capture.CaptureRequest.model_validate(await bounded_json(request,2_010_000))
+        return await execute(capture.read_screenshot,q)
+    except b.BuyerError as e:return response({"error":str(e)},e.status)
+
+routes=[Route("/api/buyer/import/screenshot",import_screenshot,methods=["POST"]),Route("/api/buyer/import",import_url,methods=["POST"]),Route("/api/buyer/import/photo",import_photo,methods=["POST"]),Route("/api/buyer/capabilities",capabilities),Route("/api/buyer/live",live,methods=["POST"]),
     Route("/api/buyer/analyze",analyze,methods=["POST"]),Route("/api/buyer/vin/{vin}",vin),
     Route("/api/buyer/recalls",recalls),Route("/api/buyer/photos",photos,methods=["POST"])]
