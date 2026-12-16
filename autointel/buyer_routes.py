@@ -4,6 +4,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.concurrency import run_in_threadpool
 from . import buyer as b
+from . import listing_import as importer
 from .model import estimate
 
 def response(data,status=200):
@@ -26,7 +27,7 @@ async def execute(fn,*args):
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
 def capabilities(request):
-    return response({"live_enabled":b.enabled("live"),"vision_enabled":b.enabled("vision"),
+    return response({"live_enabled":b.enabled("live"),"import_enabled":importer.configured(),"vision_enabled":b.enabled("vision"),
         "live_source":"Auto.dev private developer evaluation; authorized access only",
         "photo_source":("Google Gemini (free-tier development; provider may use input to improve products)" if b.vision_provider()=="gemini" else "OpenAI (metered; explicitly configured)"),
         "vision_provider":b.vision_provider(),
@@ -100,6 +101,21 @@ async def photos(request):
         return await execute(b.inspect_photos,q)
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
-routes=[Route("/api/buyer/capabilities",capabilities),Route("/api/buyer/live",live,methods=["POST"]),
+async def import_url(request):
+    try:
+        token=request.headers.get("x-autointel-token","")
+        importer.authorize(token)
+        q=importer.ImportRequest.model_validate(await bounded_json(request,8192))
+        return await execute(importer.import_listing,q,token)
+    except b.BuyerError as e:return response({"error":str(e)},e.status)
+
+async def import_photo(request):
+    try:
+        importer.authorize(request.headers.get("x-autointel-token",""))
+        q=importer.ImageRequest.model_validate(await bounded_json(request,12000))
+        return await execute(importer.image_data,q)
+    except b.BuyerError as e:return response({"error":str(e)},e.status)
+
+routes=[Route("/api/buyer/import",import_url,methods=["POST"]),Route("/api/buyer/import/photo",import_photo,methods=["POST"]),Route("/api/buyer/capabilities",capabilities),Route("/api/buyer/live",live,methods=["POST"]),
     Route("/api/buyer/analyze",analyze,methods=["POST"]),Route("/api/buyer/vin/{vin}",vin),
     Route("/api/buyer/recalls",recalls),Route("/api/buyer/photos",photos,methods=["POST"])]

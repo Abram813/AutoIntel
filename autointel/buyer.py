@@ -1,7 +1,8 @@
 """Buyer assistance: current licensed inventory, historical comparables, public
 safety records and optional user-authorized multimodal photo review.
 
-No scraping, no storage of paid-provider data, and no claim to verify condition.
+No unrestricted scraping, no storage of paid-provider data, and no claim to verify condition.
+Permission-aware URL import lives in listing_import.py.
 """
 from __future__ import annotations
 import base64
