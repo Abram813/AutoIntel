@@ -11,16 +11,19 @@ import hmac
 import json
 import os
 import re
+import socket
+import ssl
 import threading
 import time
 from datetime import datetime, timezone
 from statistics import median
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler
 from urllib.error import HTTPError, URLError
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from .catalog import classify
+from .tls import verified_context
 from .db import BASE_JOIN, where, condition_sql
 
 AUTO_URL="https://api.auto.dev/listings"
@@ -75,7 +78,7 @@ def fetch_json(url,params=None,*,key=None,body=None,timeout=15,extra_headers=Non
     if body is not None:headers["Content-Type"]="application/json"
     req=Request(url,headers=headers,data=json.dumps(body).encode() if body is not None else None)
     try:
-        with build_opener(NoRedirect()).open(req,timeout=timeout) as response:
+        with build_opener(NoRedirect(),HTTPSHandler(context=verified_context())).open(req,timeout=timeout) as response:
             raw=response.read(3_000_001)
             if len(raw)>3_000_000:raise BuyerError("Provider response was too large.",502)
         data=json.loads(raw)
@@ -86,8 +89,14 @@ def fetch_json(url,params=None,*,key=None,body=None,timeout=15,extra_headers=Non
         if exc.code in (401,403):raise BuyerError("Provider credentials or access plan rejected the request.",502) from None
         if exc.code==404:raise BuyerError("Provider could not find this record.",404) from None
         raise BuyerError("Provider rejected the request or is temporarily unavailable.",502) from None
-    except (URLError,TimeoutError,OSError,ValueError):
-        raise BuyerError("Provider unavailable or returned invalid data. Try again later.",502) from None
+    except URLError as exc:
+        if isinstance(exc.reason,ssl.SSLError):raise BuyerError("Secure provider connection failed certificate validation. Check the certificate bundle and system clock.",502) from None
+        if isinstance(exc.reason,socket.gaierror):raise BuyerError("Provider hostname could not be resolved. Check your internet connection.",502) from None
+        if isinstance(exc.reason,(TimeoutError,socket.timeout)):raise BuyerError("Provider connection timed out. Try again later.",504) from None
+        raise BuyerError("Could not connect to the configured provider. Check your internet connection and provider availability.",502) from None
+    except ssl.SSLError:raise BuyerError("No trusted secure provider connection could be established. Check certificate configuration.",502) from None
+    except TimeoutError:raise BuyerError("Provider response timed out. Try again later.",504) from None
+    except (OSError,ValueError):raise BuyerError("Provider connection interrupted or response was invalid. Try again later.",502) from None
 
 def now_iso():return datetime.now(timezone.utc).isoformat()
 def norm(v):return " ".join(str(v or "").lower().split())

@@ -1,9 +1,9 @@
 {
   "method": "stdlib trace executable-line estimate; not pytest-cov branch coverage",
   "test_exit_code": 0,
-  "hit": 1493,
-  "executable": 1606,
-  "percent": 93.0,
+  "hit": 1658,
+  "executable": 1798,
+  "percent": 92.2,
   "modules": {
     "__init__.py": {
       "hit": 1,
@@ -16,14 +16,14 @@
       "percent": 92.4
     },
     "buyer.py": {
-      "hit": 325,
-      "executable": 354,
-      "percent": 91.8
+      "hit": 341,
+      "executable": 363,
+      "percent": 93.9
     },
     "buyer_routes.py": {
-      "hit": 102,
-      "executable": 108,
-      "percent": 94.4
+      "hit": 123,
+      "executable": 130,
+      "percent": 94.6
     },
     "catalog.py": {
       "hit": 121,
@@ -46,14 +46,19 @@
       "percent": 97.6
     },
     "listing_capture.py": {
-      "hit": 72,
-      "executable": 80,
-      "percent": 90.0
+      "hit": 73,
+      "executable": 81,
+      "percent": 90.1
     },
     "listing_import.py": {
       "hit": 324,
       "executable": 355,
       "percent": 91.3
+    },
+    "local_ocr.py": {
+      "hit": 119,
+      "executable": 148,
+      "percent": 80.4
     },
     "model.py": {
       "hit": 142,
@@ -64,6 +69,11 @@
       "hit": 36,
       "executable": 47,
       "percent": 76.6
+    },
+    "tls.py": {
+      "hit": 8,
+      "executable": 12,
+      "percent": 66.7
     }
   }
 }

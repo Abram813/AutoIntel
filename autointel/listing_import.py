@@ -9,7 +9,6 @@ import json
 import os
 import re
 import socket
-import ssl
 import time
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urlunsplit, urljoin, unquote, parse_qsl
@@ -17,6 +16,7 @@ from urllib.robotparser import RobotFileParser
 from pydantic import Field
 from . import buyer as b
 from .catalog import MODELS, classify
+from .tls import verified_context
 
 AGENT = 'AutoIntel'
 MAX_HTML = 1_500_000
@@ -95,7 +95,7 @@ def public_ips(host):
 
 class PinnedHTTPS(http.client.HTTPSConnection):
     def __init__(self,host,ip):
-        super().__init__(host,443,timeout=5,context=ssl.create_default_context()); self.ip=ip
+        super().__init__(host,443,timeout=5,context=verified_context()); self.ip=ip
     def connect(self):
         # Pin vetted IP but authenticate the original hostname with TLS.
         sock=socket.create_connection((self.ip,443),self.timeout)

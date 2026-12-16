@@ -13,6 +13,7 @@ from . import buyer as b
 class CaptureRequest(b.Strict):
     screenshot: str = Field(max_length=2_000_050)
     consent: Literal[True]
+    mode: Literal["local","provider"] = "provider"
     @field_validator('screenshot')
     @classmethod
     def validate_image(cls,v):

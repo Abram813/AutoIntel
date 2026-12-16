@@ -196,6 +196,20 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await expect(page.getByText('Read 6 fields from your screenshot.',{exact:false})).toBeVisible();
  await page.getByLabel('Listing URL (optional)').fill('https://www.facebook.com/marketplace/item/9999999999999999/');
  await expect(page.getByLabel('Asking price ($)',{exact:true})).toHaveValue('');
+ // The local launch UI requires no typed developer token and chooses local OCR.
+ await page.unroute('**/api/buyer/capabilities');await page.unroute('**/api/buyer/import/screenshot');
+ await page.route('**/api/buyer/capabilities',async route=>route.fulfill({json:{import_enabled:true,local_access:true,local_ocr_enabled:true,live_enabled:false,vision_enabled:true,vision_provider:'gemini',photo_source:'Test-only external vision'}}));
+ await page.route('**/api/buyer/import/screenshot',async route=>{const payload=route.request().postDataJSON();expect(payload.mode).toBe('local');expect(payload.consent).toBe(true);expect(route.request().headers()['x-autointel-local']).toBe('1');expect(route.request().headers()['x-autointel-token']).toBe('');await route.fulfill({json:{fields:{make:'Toyota',model:'MR2',year:1991,mileage:221000,asking_price:6500},evidence:{mileage:'Driven 221,000 miles'},source:'Test-only local OCR contract',warning:'Verify all fields.'}})});
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ await expect(page.getByLabel('Private developer access token')).toHaveCount(0);
+ await page.getByText('Paste listing text instead',{exact:true}).click();
+ await expect(page.getByText('On-device screenshot recognition',{exact:true})).toBeVisible();
+ await page.getByLabel('Listing screenshot',{exact:true}).setInputFiles({name:'local-ocr-fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.getByText('I have permission to process this cropped screenshot locally.',{exact:true}).click();
+ await page.getByRole('button',{name:'Read screenshot & fill'}).click();
+ await expect(page.getByLabel('Manufacturer',{exact:true})).toHaveValue('Toyota');
+ await expect(page.getByLabel('Mileage (mi)',{exact:true})).toHaveValue('221000');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)).toBe(false);
  expect(errors).toEqual([]);
 });

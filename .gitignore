@@ -21,3 +21,6 @@ node_modules
 /vehicles.csv
 
 coverage.xml
+
+# Locally compiled macOS OCR tool and Swift cache
+.auto-local/

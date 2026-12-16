@@ -9,3 +9,4 @@ starlette==1.10.0
 uvicorn==0.54.0
 pydantic==2.14.3
 psycopg[binary]>=3.2,<4
+certifi==2026.10.23

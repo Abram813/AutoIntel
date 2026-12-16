@@ -1,11 +1,14 @@
 """ASGI buyer workflow; independent from historical marketplace data."""
 import json
+import os
+from urllib.parse import urlsplit
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.concurrency import run_in_threadpool
 from . import buyer as b
 from . import listing_import as importer
 from . import listing_capture as capture
+from . import local_ocr
 from .model import estimate
 
 def response(data,status=200):
@@ -20,15 +23,39 @@ async def bounded_json(request,limit):
     try:return json.loads(b"".join(chunks))
     except (ValueError,TypeError):raise b.BuyerError("Invalid JSON.") from None
 
+def trusted_local(request):
+    """Only start.command's loopback service may use tokenless private routes.
+
+    Exact Host and Origin checks plus JSON/custom-header POSTs prevent DNS
+    rebinding and cross-site requests from silently consuming local quotas.
+    Deployment defaults to token authentication; never trust forwarding headers.
+    """
+    if os.getenv("AUTOINTEL_LOCAL_MODE")!="1" or request.client is None or request.client.host not in ("127.0.0.1","::1"):return False
+    try:
+        host=request.headers.get("host","")
+        target=urlsplit("http://"+host)
+        if target.hostname not in ("127.0.0.1","localhost","::1") or target.username is not None or target.password is not None or target.path or target.query or target.fragment:return False
+        if target.port!=int(os.getenv("PORT","8010")):return False
+        origin=request.headers.get("origin")
+        if origin and origin.lower()!=("http://"+host).lower():return False
+        if request.headers.get("sec-fetch-site") not in (None,"same-origin","none"):return False
+        if request.method=="POST" and (request.headers.get("content-type","").split(";",1)[0].strip().lower()!="application/json" or request.headers.get("x-autointel-local")!="1"):return False
+        return True
+    except (ValueError,TypeError):return False
+
+def access_token(request):
+    if trusted_local(request):return os.getenv("AUTOINTEL_PRIVATE_TOKEN","")
+    return request.headers.get("x-autointel-token","")
+
 def protected(request,service):
-    b.require_private(service,request.headers.get("x-autointel-token",""))
+    b.require_private(service,access_token(request))
 
 async def execute(fn,*args):
     try:return response(await run_in_threadpool(fn,*args))
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
 def capabilities(request):
-    return response({"live_enabled":b.enabled("live"),"import_enabled":importer.configured(),"vision_enabled":b.enabled("vision"),
+    return response({"live_enabled":b.enabled("live"),"import_enabled":importer.configured(),"vision_enabled":b.enabled("vision"),"local_access":trusted_local(request),"local_ocr_enabled":trusted_local(request) and local_ocr.available(),
         "live_source":"Auto.dev private developer evaluation; authorized access only",
         "photo_source":("Google Gemini (free-tier development; provider may use input to improve products)" if b.vision_provider()=="gemini" else "OpenAI (metered; explicitly configured)"),
         "vision_provider":b.vision_provider(),
@@ -92,7 +119,7 @@ def analyze_subject(subject,token):
 async def analyze(request):
     try:
         q=b.Subject.model_validate(await bounded_json(request,16384))
-        return await execute(analyze_subject,q,request.headers.get("x-autointel-token",""))
+        return await execute(analyze_subject,q,access_token(request))
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
 async def photos(request):
@@ -104,7 +131,7 @@ async def photos(request):
 
 async def import_url(request):
     try:
-        token=request.headers.get("x-autointel-token","")
+        token=access_token(request)
         importer.authorize(token)
         q=importer.ImportRequest.model_validate(await bounded_json(request,8192))
         return await execute(importer.import_listing,q,token)
@@ -112,15 +139,18 @@ async def import_url(request):
 
 async def import_photo(request):
     try:
-        importer.authorize(request.headers.get("x-autointel-token",""))
+        importer.authorize(access_token(request))
         q=importer.ImageRequest.model_validate(await bounded_json(request,12000))
         return await execute(importer.image_data,q)
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
 async def import_screenshot(request):
     try:
-        protected(request,"vision")
         q=capture.CaptureRequest.model_validate(await bounded_json(request,2_010_000))
+        if q.mode=="local":
+            if not trusted_local(request):raise b.BuyerError("Local OCR is only available through the local AutoIntel app.",403)
+            return await execute(local_ocr.read_local_screenshot,q)
+        protected(request,"vision")
         return await execute(capture.read_screenshot,q)
     except b.BuyerError as e:return response({"error":str(e)},e.status)
 
