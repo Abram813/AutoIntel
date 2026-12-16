@@ -14,3 +14,7 @@ data/processed/*
 playwright-report/
 test-results/
 .DS_Store
+
+# Local dependency symlink and root-level dataset downloads
+node_modules
+/vehicles.csv
