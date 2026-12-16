@@ -1,0 +1,330 @@
+{
+  "selected_model": "Histogram gradient boosting",
+  "selection_metric": "validation MAE",
+  "validation": {
+    "Median baseline": {
+      "mae": 8977.16,
+      "rmse": 14268.54,
+      "r2": -0.0478,
+      "n": 24941,
+      "fit_seconds": 0.566
+    },
+    "Ridge regression": {
+      "mae": 4799.58,
+      "rmse": 8283.72,
+      "r2": 0.6469,
+      "n": 24941,
+      "fit_seconds": 0.652
+    },
+    "Random forest": {
+      "mae": 4299.53,
+      "rmse": 7578.35,
+      "r2": 0.7044,
+      "n": 24941,
+      "fit_seconds": 6.456
+    },
+    "Histogram gradient boosting": {
+      "mae": 3798.39,
+      "rmse": 6849.72,
+      "r2": 0.7585,
+      "n": 24941,
+      "fit_seconds": 1.518
+    }
+  },
+  "test": {
+    "mae": 3788.41,
+    "rmse": 6759.71,
+    "r2": 0.7276,
+    "n": 26097
+  },
+  "interval": {
+    "nominal_coverage": 0.9,
+    "radius_usd": 7971.76,
+    "observed_test_coverage": 0.8946
+  },
+  "splits": {
+    "train": {
+      "rows": 88563,
+      "first": "2026-09-30T07:17:53Z",
+      "last": "2026-10-18T23:59:23Z"
+    },
+    "validation": {
+      "rows": 24941,
+      "first": "2026-10-19T00:00:22Z",
+      "last": "2026-10-23T23:59:50Z"
+    },
+    "calibration": {
+      "rows": 23549,
+      "first": "2026-10-24T00:00:14Z",
+      "last": "2026-10-28T23:59:57Z"
+    },
+    "test": {
+      "rows": 26097,
+      "first": "2026-10-29T00:00:22Z",
+      "last": "2026-11-03T04:41:25Z"
+    }
+  },
+  "train_used": 88563,
+  "seed": 42,
+  "target": "historical USD asking price",
+  "error_slices": {
+    "make": [
+      {
+        "group": "acura",
+        "mae": 2043.93,
+        "n": 292
+      },
+      {
+        "group": "alfa-romeo",
+        "mae": 6575.96,
+        "n": 19
+      },
+      {
+        "group": "aston-martin",
+        "mae": 16741.65,
+        "n": 10
+      },
+      {
+        "group": "audi",
+        "mae": 3519.35,
+        "n": 423
+      },
+      {
+        "group": "bmw",
+        "mae": 4063.32,
+        "n": 827
+      },
+      {
+        "group": "buick",
+        "mae": 2210.09,
+        "n": 271
+      },
+      {
+        "group": "cadillac",
+        "mae": 4438.14,
+        "n": 316
+      },
+      {
+        "group": "chevrolet",
+        "mae": 4154.14,
+        "n": 2886
+      },
+      {
+        "group": "chrysler",
+        "mae": 5209.07,
+        "n": 451
+      },
+      {
+        "group": "dodge",
+        "mae": 5612.94,
+        "n": 734
+      },
+      {
+        "group": "fiat",
+        "mae": 4982.46,
+        "n": 47
+      },
+      {
+        "group": "ford",
+        "mae": 4526.39,
+        "n": 4143
+      },
+      {
+        "group": "gmc",
+        "mae": 4770.38,
+        "n": 901
+      },
+      {
+        "group": "honda",
+        "mae": 2612.12,
+        "n": 1852
+      },
+      {
+        "group": "hyundai",
+        "mae": 1846.14,
+        "n": 711
+      },
+      {
+        "group": "infiniti",
+        "mae": 2538.13,
+        "n": 249
+      },
+      {
+        "group": "jaguar",
+        "mae": 3814.38,
+        "n": 77
+      },
+      {
+        "group": "jeep",
+        "mae": 3606.0,
+        "n": 1219
+      },
+      {
+        "group": "kia",
+        "mae": 2593.86,
+        "n": 613
+      },
+      {
+        "group": "lexus",
+        "mae": 3605.79,
+        "n": 508
+      },
+      {
+        "group": "lincoln",
+        "mae": 3180.39,
+        "n": 164
+      },
+      {
+        "group": "mazda",
+        "mae": 2068.26,
+        "n": 379
+      },
+      {
+        "group": "mercedes-benz",
+        "mae": 6045.87,
+        "n": 823
+      },
+      {
+        "group": "mercury",
+        "mae": 6306.18,
+        "n": 68
+      },
+      {
+        "group": "mini",
+        "mae": 1887.06,
+        "n": 141
+      },
+      {
+        "group": "mitsubishi",
+        "mae": 3420.65,
+        "n": 121
+      },
+      {
+        "group": "nissan",
+        "mae": 2212.63,
+        "n": 1560
+      },
+      {
+        "group": "pontiac",
+        "mae": 2972.19,
+        "n": 74
+      },
+      {
+        "group": "porsche",
+        "mae": 10532.0,
+        "n": 131
+      },
+      {
+        "group": "ram",
+        "mae": 5280.48,
+        "n": 948
+      },
+      {
+        "group": "rover",
+        "mae": 6041.74,
+        "n": 171
+      },
+      {
+        "group": "saturn",
+        "mae": 1155.86,
+        "n": 36
+      },
+      {
+        "group": "subaru",
+        "mae": 2006.26,
+        "n": 1080
+      },
+      {
+        "group": "tesla",
+        "mae": 7343.62,
+        "n": 135
+      },
+      {
+        "group": "toyota",
+        "mae": 3641.56,
+        "n": 2918
+      },
+      {
+        "group": "volkswagen",
+        "mae": 2531.73,
+        "n": 527
+      },
+      {
+        "group": "volvo",
+        "mae": 2409.56,
+        "n": 263
+      }
+    ],
+    "price_band": [
+      {
+        "group": "<$10k",
+        "mae": 2408.84,
+        "n": 14150
+      },
+      {
+        "group": "$10\u201320k",
+        "mae": 3172.81,
+        "n": 7068
+      },
+      {
+        "group": "$20\u201340k",
+        "mae": 6371.86,
+        "n": 3828
+      },
+      {
+        "group": "$40k+",
+        "mae": 17092.48,
+        "n": 1051
+      }
+    ],
+    "mileage_band": [
+      {
+        "group": "0\u201350k",
+        "mae": 8449.11,
+        "n": 3109
+      },
+      {
+        "group": "50\u2013100k",
+        "mae": 4728.83,
+        "n": 6441
+      },
+      {
+        "group": "100\u2013150k",
+        "mae": 2845.82,
+        "n": 8706
+      },
+      {
+        "group": "150k+",
+        "mae": 2214.48,
+        "n": 7841
+      }
+    ],
+    "year_band": [
+      {
+        "group": "1980\u201399",
+        "mae": 5432.29,
+        "n": 1253
+      },
+      {
+        "group": "2000\u201309",
+        "mae": 2690.73,
+        "n": 5866
+      },
+      {
+        "group": "2010\u201314",
+        "mae": 2496.93,
+        "n": 6548
+      },
+      {
+        "group": "2015\u201319",
+        "mae": 3827.79,
+        "n": 8078
+      },
+      {
+        "group": "2020+",
+        "mae": 6664.72,
+        "n": 4352
+      }
+    ]
+  }
+}

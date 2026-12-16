@@ -1,9 +1,8 @@
 """Same-origin ASGI API; all database statements use parameter binding."""
 from __future__ import annotations
 from functools import lru_cache
-from pathlib import Path
+from contextlib import asynccontextmanager
 from typing import Literal
-import json
 import re
 import joblib
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator, ConfigDict
@@ -14,7 +13,7 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from .config import ROOT,DATA_DIR,SOURCE_URL,SOURCE_NAME,SOURCE_LICENSE
-from .db import Database,FILTERS,RANGES
+from .db import Database
 from .model import estimate
 
 db=Database()
@@ -77,7 +76,7 @@ def parse_filters(request,cls=Filters):
     return cls.model_validate(dict(request.query_params)).model_dump(exclude_none=True)
 
 def health(request):
-    return JSONResponse({"status":"ok","snapshot_ready":db.exists,"model_ready":ARTIFACT.is_file()})
+    return JSONResponse({"status":"ok","snapshot_ready":bool(db.get_meta().get("quality")),"model_ready":ARTIFACT.is_file()})
 
 def meta(request):
     m=db.get_meta()
@@ -98,22 +97,40 @@ def compare(request):
     if not 1<=len(ids)<=4 or any(not re.fullmatch("[a-f0-9]{24}",i) for i in ids):return error("Supply one to four valid listing IDs.")
     return JSONResponse({"items":db.by_ids(ids)})
 
+def snapshot_version(database):
+    if database.url:
+        quality=database.get_meta().get("quality",{})
+        return (quality.get("input_sha256"),quality.get("clean_rows"),quality.get("scored_holdout_rows"))
+    return database.path.stat().st_mtime_ns if database.exists else 0
+
+@lru_cache(maxsize=64)
+def cached_facets(database,version,make,search):
+    return database.facets(make,search)
+
+@lru_cache(maxsize=32)
+def cached_analytics(database,version,items):
+    return database.analytics(dict(items))
+
 def facets(request):
-    make=request.query_params.get("make","")[:100]
-    return JSONResponse(db.facets(make.lower() or None,request.query_params.get("q","")[:150]))
+    make=request.query_params.get("make","")[:100].lower() or None
+    search=request.query_params.get("q","")[:150]
+    return JSONResponse(cached_facets(db,snapshot_version(db),make,search))
 
 def analytics(request):
-    return JSONResponse(db.analytics(parse_filters(request)))
+    filters=parse_filters(request)
+    return JSONResponse(cached_analytics(db,snapshot_version(db),tuple(sorted(filters.items()))))
 
 def discovery(request):
     filters=parse_filters(request,Filters)
     if not filters.get("max_price"):return error("Choose a maximum budget.")
     # Strict preferences are filters. Scored listings are prioritized by uncertainty-aware deal rank.
-    result=db.listings(filters,"deal",20)
+    result=db.listings(filters,"deal",20,exclude_anomalies=True)
     for item in result["items"]:
         item["recommendation"]=f"Fits your budget and selected preferences. "+(
             f"{item['deal_category']} (historical estimate score {item['deal_score']}/100)." if item["deal_score"] is not None
             else "No independent holdout valuation available; not ranked as a verified deal.")
+        if item["title_status"]!="clean":
+            item["recommendation"]+=" Review the reported title status before considering this car."
     return JSONResponse(result)
 
 @lru_cache(maxsize=1)
@@ -123,8 +140,13 @@ def load_artifact(path,mtime):
 
 async def predict(request):
     if not ARTIFACT.is_file():return error("Price model not trained. Import the historical dataset and run the pipeline.",503)
-    try: data=await request.json()
-    except Exception:return error("Invalid JSON body.")
+    try:
+        if int(request.headers.get("content-length","0"))>8192:return error("Request body too large.",413)
+        body=await request.body()
+        if len(body)>8192:return error("Request body too large.",413)
+        import json
+        data=json.loads(body)
+    except (ValueError,TypeError):return error("Invalid JSON body.")
     payload=Prediction.model_validate(data).model_dump()
     asking=payload.pop("asking_price")
     artifact=await run_in_threadpool(load_artifact,ARTIFACT,ARTIFACT.stat().st_mtime_ns)
@@ -148,4 +170,10 @@ routes=[Route("/api/health",health),Route("/api/meta",meta),Route("/api/listings
         Route("/api/model-report",model_report)]
 if (DIST/"assets").is_dir():routes.append(Mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets"))
 routes.append(Route("/",index))
-app=Starlette(routes=routes,exception_handlers={ValidationError:validation_handler})
+@asynccontextmanager
+async def lifespan(app):
+    if db.url:
+        await run_in_threadpool(db.initialize)
+    yield
+
+app=Starlette(routes=routes,exception_handlers={ValidationError:validation_handler},lifespan=lifespan)

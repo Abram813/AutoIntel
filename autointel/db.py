@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import math
+from decimal import Decimal
 from .config import DATA_DIR,SOURCE_ID,SOURCE_NAME,SOURCE_URL,SOURCE_LICENSE
 
 SCHEMA = """
@@ -30,7 +32,7 @@ CREATE TABLE IF NOT EXISTS listings (
 );
 CREATE TABLE IF NOT EXISTS valuations (
  listing_id TEXT PRIMARY KEY REFERENCES listings(id), estimate INTEGER NOT NULL,
- low INTEGER NOT NULL, high INTEGER NOT NULL, deal_score INTEGER NOT NULL CHECK(deal_score BETWEEN 0 AND 100),
+ low INTEGER NOT NULL, high INTEGER NOT NULL, deal_score INTEGER CHECK(deal_score BETWEEN 0 AND 100),
  deal_category TEXT NOT NULL, difference INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL);
@@ -42,8 +44,9 @@ CREATE INDEX IF NOT EXISTS idx_listings_location ON listings(location_id);
 CREATE INDEX IF NOT EXISTS idx_listings_posted ON listings(posted_at);
 CREATE INDEX IF NOT EXISTS idx_valuations_score ON valuations(deal_score);
 """
-JOIN = """FROM listings l JOIN models mo ON mo.id=l.model_id JOIN makes ma ON ma.id=mo.make_id
-JOIN locations loc ON loc.id=l.location_id LEFT JOIN valuations v ON v.listing_id=l.id"""
+BASE_JOIN = """FROM listings l JOIN models mo ON mo.id=l.model_id JOIN makes ma ON ma.id=mo.make_id
+JOIN locations loc ON loc.id=l.location_id"""
+JOIN = BASE_JOIN+" LEFT JOIN valuations v ON v.listing_id=l.id"
 FIELDS = """l.id,ma.name AS make,mo.name AS model,l.year,l.mileage,l.price,l.transmission,l.drive,l.body,
 loc.state,loc.region,l.fuel,l.condition,l.title_status,l.posted_at,
 v.estimate,v.low,v.high,v.deal_score,v.deal_category,v.difference"""
@@ -91,7 +94,8 @@ class Database:
     def query(self,statement,params=()):
         if not self.exists: return []
         with self.connect() as conn:
-            return [dict(r) for r in conn.execute(self.sql(statement),params).fetchall()]
+            return [{k:(float(v) if isinstance(v,Decimal) else v) for k,v in dict(r).items()}
+                    for r in conn.execute(self.sql(statement),params).fetchall()]
 
     def get_meta(self):
         return {r["key"]:json.loads(r["value"]) for r in self.query("SELECT key,value FROM metadata")}
@@ -110,17 +114,18 @@ class Database:
             cur.executemany(self.sql("INSERT INTO models VALUES (?,?,?)"),[(i,makes[m],mod) for (m,mod),i in models.items()])
             cur.executemany(self.sql("INSERT INTO locations VALUES (?,?,?)"),[(i,s,r) for (s,r),i in locations.items()])
             stmt=self.sql("INSERT INTO listings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-            rows=((r.id,SOURCE_ID,str(r.source_id),models[(r.make,r.model)],locations[(r.state,r.region)],
+            rows=((r.id,SOURCE_ID,r.id,models[(r.make,r.model)],locations[(r.state,r.region)],
                    int(r.year),int(r.mileage),int(r.price),r.transmission,r.drive,r.body,r.fuel,r.condition,r.title_status,r.posted_at)
                   for r in df.itertuples(index=False))
             cur.executemany(stmt,rows)
             cur.executemany(self.sql("INSERT INTO valuations VALUES (?,?,?,?,?,?,?)"),
-                ((r.id,int(r.estimate),int(r.low),int(r.high),int(r.deal_score),r.deal_category,int(r.difference)) for r in valuations.itertuples(index=False)))
+                ((r.id,int(r.estimate),int(r.low),int(r.high),int(r.deal_score) if r.deal_score is not None and not math.isnan(r.deal_score) else None,r.deal_category,int(r.difference)) for r in valuations.itertuples(index=False)))
             cur.executemany(self.sql("INSERT INTO metadata VALUES (?,?)"),[(k,json.dumps(v,allow_nan=False)) for k,v in (("quality",quality),("model",report))])
 
-    def listings(self,filters,sort="newest",limit=24,offset=0,scored=False):
+    def listings(self,filters,sort="newest",limit=24,offset=0,scored=False,exclude_anomalies=False):
         clauses,params=where(filters)
         if scored: clauses.append("v.deal_score IS NOT NULL")
+        if exclude_anomalies: clauses.append("(v.listing_id IS NULL OR v.deal_score IS NOT NULL)")
         condition=condition_sql(clauses)
         if not self.exists:return {"items":[],"total":0}
         total=self.query("SELECT COUNT(*) AS n "+JOIN+condition,params)[0]["n"]
@@ -141,14 +146,14 @@ class Database:
             filters={"make":make} if name=="model" and make else {}
             if name=="model" and search: filters["q"]=search
             c,p=where(filters)
-            output[name]=self.query(f"SELECT {col} AS value,COUNT(*) AS n "+JOIN+condition_sql(c)+f" GROUP BY {col} ORDER BY n DESC,value LIMIT 300",p)
+            output[name]=self.query(f"SELECT {col} AS value,COUNT(*) AS n "+BASE_JOIN+condition_sql(c)+f" GROUP BY {col} ORDER BY n DESC,value LIMIT 300",p)
         return output
 
     def analytics(self,filters):
         c,p=where(filters); w=condition_sql(c)
-        summary=self.query("SELECT COUNT(*) AS n,AVG(l.price) AS avg_price,AVG(l.mileage) AS avg_mileage,AVG(l.year) AS avg_year,MIN(l.posted_at) AS first,MAX(l.posted_at) AS last "+JOIN+w,p)
+        summary=self.query("SELECT COUNT(*) AS n,AVG(l.price) AS avg_price,AVG(l.mileage) AS avg_mileage,AVG(l.year) AS avg_year,MIN(l.posted_at) AS first,MAX(l.posted_at) AS last "+BASE_JOIN+w,p)
         def groups(expression,order="n DESC",limit=30):
-            return self.query(f"SELECT {expression} AS label,COUNT(*) AS n,AVG(l.price) AS avg_price,AVG(l.mileage) AS avg_mileage "+JOIN+w+f" GROUP BY {expression} ORDER BY {order} LIMIT ?",[*p,limit])
+            return self.query(f"SELECT {expression} AS label,COUNT(*) AS n,AVG(l.price) AS avg_price,AVG(l.mileage) AS avg_mileage "+BASE_JOIN+w+f" GROUP BY {expression} ORDER BY {order} LIMIT ?",[*p,limit])
         # Numeric buckets are integer division in both engines; CAST ensures consistent grouping.
         price=groups("CAST(l.price / 5000 AS INTEGER)","label ASC",32)
         mileage=groups("CAST(l.mileage / 25000 AS INTEGER)","label ASC",16)
@@ -158,7 +163,7 @@ class Database:
               "month":groups("SUBSTR(l.posted_at,1,7)","label ASC",120),
               "price_distribution":price,"mileage_price":mileage}
         # Stable evenly distributed hash id ordering for up to 350 points of the filtered market.
-        data["scatter"]=self.query("SELECT l.mileage,l.price,l.year,ma.name AS make "+JOIN+w+" ORDER BY l.id LIMIT 350",p)
+        data["scatter"]=self.query("SELECT l.mileage,l.price,l.year,ma.name AS make "+BASE_JOIN+w+" ORDER BY l.id LIMIT 350",p)
         return data
 
 def where(filters):

@@ -3,15 +3,15 @@ export type Vehicle={id:string;make:string;model:string;year:number;mileage:numb
 export type Listings={items:Vehicle[];total:number};
 export type Options=Record<string,{value:string;n:number}[]>;
 export type Metric={mae:number;rmse:number;r2:number;n:number;fit_seconds?:number};
-export type ModelReport={selected_model:string;target:string;selection_metric:string;validation:Record<string,Metric>;test:Metric;interval:{nominal_coverage:number;radius_usd:number;observed_test_coverage:number};splits:Record<string,{rows:number;first:string;last:string}>;train_used:number;error_slices:Record<string,{group:string;mae:number;n:number}[]>};
+export type ModelReport={selected_model:string;target:string;selection_metric:string;validation:Record<string,Metric>;test:Metric;interval:{nominal_coverage:number;radius_usd:number;observed_test_coverage:number;method?:string;global_test_coverage_reference?:number;bands?:Record<string,{n:number;radius_usd:number;global_fallback:boolean;test_rows:number;test_coverage:number|null}>};splits:Record<string,{rows:number;first:string;last:string}>;train_used:number;error_slices:Record<string,{group:string;mae:number;n:number;coverage?:number}[]>};
 export type Quality={raw_rows:number;clean_rows:number;first_posted:string;last_posted:string;scored_holdout_rows:number;currency:string;unknown_after:Record<string,number>;invalid_rows_removed:number};
 export type Meta={ready:boolean;model_ready:boolean;mode:string;source:{name:string;url:string;license:string};quality?:Quality;model?:ModelReport};
 export type Group={label:string|number;n:number;avg_price:number;avg_mileage:number};
 export type Analytics={summary:{n:number;avg_price:number|null;avg_mileage:number|null;avg_year:number|null;first:string|null;last:string|null};make:Group[];model:Group[];state:Group[];body:Group[];year:Group[];month:Group[];price_distribution:Group[];mileage_price:Group[];scatter:{mileage:number;price:number;year:number;make:string}[]};
-export type Estimate={estimate:number;low:number;high:number;model:string;factors:{feature:string;reference:string|number;difference:number}[];warnings:string[];deal_score?:number;deal_category?:string;difference?:number};
+export type Estimate={estimate:number;low:number;high:number;model:string;factors:{feature:string;reference:string|number;difference:number}[];warnings:string[];deal_score?:number|null;deal_category?:string;difference?:number;interval_band?:string;interval_radius?:number};
 export const usd=(v:number|null|undefined)=>v==null?"—":new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v);
 export const num=(v:number|null|undefined)=>v==null?"—":new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(v);
-export const pretty=(s:string)=>s==="unknown"?"Not reported":s.replace(/\b\w/g,m=>m.toUpperCase());
+export const pretty=(s:string)=>s==="unknown"?"Not reported":s.replace(/\b(?:bmw|gmc|suv|awd|fwd|rwd|4wd|ev|mx|mdx|cr-v|hr-v|cx-5|cx-9|x5|x3)\b/gi,m=>m.toUpperCase()).replace(/\b\w/g,m=>m.toUpperCase());
 export const compact=(v:number)=>v>=1000?(v/1000).toFixed(v%1000?1:0)+"k":String(v);
 export const day=(v:string|undefined|null)=>v?v.slice(0,10):"—";
 export async function get<T>(path:string,params?:Filters,signal?:AbortSignal):Promise<T>{

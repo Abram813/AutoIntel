@@ -16,6 +16,9 @@ REQUIRED = {"id", "manufacturer", "model", "year", "odometer", "price", "posting
 CATEGORIES = ["make","model","transmission","drive","body","state","region","fuel","condition","title_status"]
 ALIASES = {"mercedes benz":"mercedes-benz", "mercedes":"mercedes-benz", "vw":"volkswagen",
            "chevy":"chevrolet", "4wd":"4wd", "awd":"awd"}
+# Free-form model labels can occasionally contain contact strings. Drop those
+# records instead of publishing or learning the string. No raw VIN copied.
+PRIVATE_PATTERN = r"(?i)(?:https?://|www\.|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|(?<!\d)(?:\+?1[- .]?)?\(?\d{3}\)?[- .]\d{3}[- .]\d{4}(?!\d)|(?<!\d)\d{10}(?!\d)|\b[A-HJ-NPR-Z0-9]{17}\b)"
 OUTPUT = ["id","source_id","make","model","year","mileage","price","transmission","drive","body",
           "state","region","fuel","condition","title_status","posted_at"]
 
@@ -32,8 +35,13 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         if col not in raw: raw[col] = pd.NA
     df = raw[list(COLUMN_MAP)].rename(columns=COLUMN_MAP)
     quality = {"raw_rows":len(df), "missing_before":{c:int(df[c].isna().sum()) for c in df}}
+    privacy_filtered={}
     for col in CATEGORIES:
         df[col] = clean_text(df[col])
+        flagged=df[col].str.contains(PRIVATE_PATTERN,regex=True,na=False) | df[col].str.len().gt(150)
+        privacy_filtered[col]=int(flagged.sum())
+        df.loc[flagged,col]="unknown"
+    quality["contact_pattern_redactions"]=privacy_filtered
     df["make"] = df["make"].replace(ALIASES)
     df["source_id"] = df["source_id"].astype("string").str.strip()
     df["posted_at"] = pd.to_datetime(df["posted_at"],errors="coerce",utc=True)

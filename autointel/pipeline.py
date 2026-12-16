@@ -18,7 +18,9 @@ def run(input_path:Path,output:Path,max_train:int=100000):
     print(f"Cleaned {quality['clean_rows']:,} / {quality['raw_rows']:,} rows",flush=True)
     artifact,report,valuations=evaluate(df,max_train)
     output.mkdir(parents=True,exist_ok=True)
-    quality["scored_holdout_rows"]=len(valuations)
+    quality["holdout_valuations"]=len(valuations)
+    quality["scored_holdout_rows"]=int(valuations.deal_score.notna().sum())
+    quality["price_anomaly_rows"]=int(valuations.deal_score.isna().sum())
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         tmp=Path(tmp)
         # Build local database out of sight; atomically publish only a succeeding pipeline.

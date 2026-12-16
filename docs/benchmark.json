@@ -1,0 +1,50 @@
+{
+  "marketplace (first 24)": {
+    "first_ms": 338.41,
+    "median_ms": 251.85,
+    "min_ms": 241.29,
+    "max_ms": 259.79,
+    "response_bytes": 10046,
+    "repeats": 5
+  },
+  "filtered search": {
+    "first_ms": 32.0,
+    "median_ms": 29.26,
+    "min_ms": 28.02,
+    "max_ms": 42.81,
+    "response_bytes": 9590,
+    "repeats": 5
+  },
+  "facets (Honda)": {
+    "first_ms": 801.97,
+    "median_ms": 0.46,
+    "min_ms": 0.43,
+    "max_ms": 0.61,
+    "response_bytes": 13701,
+    "repeats": 5
+  },
+  "market analytics (all)": {
+    "first_ms": 1112.72,
+    "median_ms": 0.7,
+    "min_ms": 0.69,
+    "max_ms": 0.9,
+    "response_bytes": 37969,
+    "repeats": 5
+  },
+  "market analytics (Honda)": {
+    "first_ms": 144.49,
+    "median_ms": 0.72,
+    "min_ms": 0.69,
+    "max_ms": 0.94,
+    "response_bytes": 34376,
+    "repeats": 5
+  },
+  "estimate including explanations": {
+    "first_ms": 94.94,
+    "median_ms": 33.55,
+    "min_ms": 31.32,
+    "max_ms": 37.71,
+    "response_bytes": 562,
+    "repeats": 5
+  }
+}

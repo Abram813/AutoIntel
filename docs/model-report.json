@@ -1,0 +1,412 @@
+{
+  "selected_model": "Histogram gradient boosting",
+  "selection_metric": "validation MAE",
+  "validation": {
+    "Median baseline": {
+      "mae": 8977.16,
+      "rmse": 14268.54,
+      "r2": -0.0478,
+      "n": 24941,
+      "fit_seconds": 0.541
+    },
+    "Ridge regression": {
+      "mae": 4799.61,
+      "rmse": 8283.76,
+      "r2": 0.6468,
+      "n": 24941,
+      "fit_seconds": 0.656
+    },
+    "Random forest": {
+      "mae": 4310.96,
+      "rmse": 7591.42,
+      "r2": 0.7034,
+      "n": 24941,
+      "fit_seconds": 6.575
+    },
+    "Histogram gradient boosting": {
+      "mae": 3791.38,
+      "rmse": 6784.92,
+      "r2": 0.7631,
+      "n": 24941,
+      "fit_seconds": 1.573
+    }
+  },
+  "test": {
+    "mae": 3770.03,
+    "rmse": 6731.56,
+    "r2": 0.7299,
+    "n": 26097
+  },
+  "interval": {
+    "nominal_coverage": 0.9,
+    "radius_usd": 7995.9,
+    "observed_test_coverage": 0.8921,
+    "method": "Predicted-price-band split conformal; global fallback for <100 calibration records",
+    "global_test_coverage_reference": 0.8943,
+    "bands": {
+      "Under $10k": {
+        "n": 10648,
+        "radius_usd": 4005.23,
+        "global_fallback": false,
+        "test_rows": 12404,
+        "test_coverage": 0.9041
+      },
+      "$10k\u2013$20k": {
+        "n": 7893,
+        "radius_usd": 7508.26,
+        "global_fallback": false,
+        "test_rows": 8645,
+        "test_coverage": 0.8791
+      },
+      "$20k\u2013$40k": {
+        "n": 4156,
+        "radius_usd": 13510.1,
+        "global_fallback": false,
+        "test_rows": 4153,
+        "test_coverage": 0.883
+      },
+      "$40k+": {
+        "n": 852,
+        "radius_usd": 28632.86,
+        "global_fallback": false,
+        "test_rows": 895,
+        "test_coverage": 0.8939
+      }
+    }
+  },
+  "splits": {
+    "train": {
+      "rows": 88563,
+      "first": "2026-09-30T07:17:53Z",
+      "last": "2026-10-18T23:59:23Z"
+    },
+    "validation": {
+      "rows": 24941,
+      "first": "2026-10-19T00:00:22Z",
+      "last": "2026-10-23T23:59:50Z"
+    },
+    "calibration": {
+      "rows": 23549,
+      "first": "2026-10-24T00:00:14Z",
+      "last": "2026-10-28T23:59:57Z"
+    },
+    "test": {
+      "rows": 26097,
+      "first": "2026-10-29T00:00:22Z",
+      "last": "2026-11-03T04:41:25Z"
+    }
+  },
+  "train_used": 88563,
+  "seed": 42,
+  "target": "historical USD asking price",
+  "error_slices": {
+    "make": [
+      {
+        "group": "acura",
+        "mae": 2046.15,
+        "n": 292,
+        "coverage": 0.9486
+      },
+      {
+        "group": "alfa-romeo",
+        "mae": 6737.54,
+        "n": 19,
+        "coverage": 0.8947
+      },
+      {
+        "group": "aston-martin",
+        "mae": 26691.76,
+        "n": 10,
+        "coverage": 0.7
+      },
+      {
+        "group": "audi",
+        "mae": 3481.14,
+        "n": 423,
+        "coverage": 0.9267
+      },
+      {
+        "group": "bmw",
+        "mae": 4075.16,
+        "n": 827,
+        "coverage": 0.9008
+      },
+      {
+        "group": "buick",
+        "mae": 2161.0,
+        "n": 271,
+        "coverage": 0.9225
+      },
+      {
+        "group": "cadillac",
+        "mae": 4329.51,
+        "n": 316,
+        "coverage": 0.8386
+      },
+      {
+        "group": "chevrolet",
+        "mae": 4124.82,
+        "n": 2886,
+        "coverage": 0.8697
+      },
+      {
+        "group": "chrysler",
+        "mae": 5394.84,
+        "n": 451,
+        "coverage": 0.7672
+      },
+      {
+        "group": "dodge",
+        "mae": 5634.8,
+        "n": 734,
+        "coverage": 0.752
+      },
+      {
+        "group": "fiat",
+        "mae": 5073.98,
+        "n": 47,
+        "coverage": 0.8085
+      },
+      {
+        "group": "ford",
+        "mae": 4472.43,
+        "n": 4143,
+        "coverage": 0.8726
+      },
+      {
+        "group": "gmc",
+        "mae": 4828.96,
+        "n": 901,
+        "coverage": 0.8679
+      },
+      {
+        "group": "honda",
+        "mae": 2543.4,
+        "n": 1852,
+        "coverage": 0.9368
+      },
+      {
+        "group": "hyundai",
+        "mae": 1859.9,
+        "n": 711,
+        "coverage": 0.9564
+      },
+      {
+        "group": "infiniti",
+        "mae": 2364.8,
+        "n": 249,
+        "coverage": 0.9438
+      },
+      {
+        "group": "jaguar",
+        "mae": 3811.63,
+        "n": 77,
+        "coverage": 0.8312
+      },
+      {
+        "group": "jeep",
+        "mae": 3581.89,
+        "n": 1219,
+        "coverage": 0.8852
+      },
+      {
+        "group": "kia",
+        "mae": 2574.02,
+        "n": 613,
+        "coverage": 0.9396
+      },
+      {
+        "group": "lexus",
+        "mae": 3509.88,
+        "n": 508,
+        "coverage": 0.9114
+      },
+      {
+        "group": "lincoln",
+        "mae": 3178.2,
+        "n": 164,
+        "coverage": 0.878
+      },
+      {
+        "group": "mazda",
+        "mae": 2130.6,
+        "n": 379,
+        "coverage": 0.9631
+      },
+      {
+        "group": "mercedes-benz",
+        "mae": 5990.38,
+        "n": 823,
+        "coverage": 0.8335
+      },
+      {
+        "group": "mercury",
+        "mae": 6370.0,
+        "n": 68,
+        "coverage": 0.8529
+      },
+      {
+        "group": "mini",
+        "mae": 1848.45,
+        "n": 141,
+        "coverage": 0.9433
+      },
+      {
+        "group": "mitsubishi",
+        "mae": 3280.65,
+        "n": 121,
+        "coverage": 0.8512
+      },
+      {
+        "group": "nissan",
+        "mae": 2185.43,
+        "n": 1560,
+        "coverage": 0.95
+      },
+      {
+        "group": "pontiac",
+        "mae": 2853.93,
+        "n": 74,
+        "coverage": 0.8649
+      },
+      {
+        "group": "porsche",
+        "mae": 10950.05,
+        "n": 131,
+        "coverage": 0.8244
+      },
+      {
+        "group": "ram",
+        "mae": 5268.96,
+        "n": 948,
+        "coverage": 0.8892
+      },
+      {
+        "group": "rover",
+        "mae": 5895.64,
+        "n": 171,
+        "coverage": 0.8713
+      },
+      {
+        "group": "saturn",
+        "mae": 1024.33,
+        "n": 36,
+        "coverage": 1.0
+      },
+      {
+        "group": "subaru",
+        "mae": 2014.41,
+        "n": 1080,
+        "coverage": 0.962
+      },
+      {
+        "group": "tesla",
+        "mae": 7441.32,
+        "n": 135,
+        "coverage": 0.8889
+      },
+      {
+        "group": "toyota",
+        "mae": 3650.61,
+        "n": 2918,
+        "coverage": 0.8907
+      },
+      {
+        "group": "volkswagen",
+        "mae": 2542.02,
+        "n": 527,
+        "coverage": 0.8937
+      },
+      {
+        "group": "volvo",
+        "mae": 2309.91,
+        "n": 263,
+        "coverage": 0.943
+      }
+    ],
+    "price_band": [
+      {
+        "group": "<$10k",
+        "mae": 2366.73,
+        "n": 14025,
+        "coverage": 0.9084
+      },
+      {
+        "group": "$10\u201320k",
+        "mae": 3122.74,
+        "n": 7132,
+        "coverage": 0.9334
+      },
+      {
+        "group": "$20\u201340k",
+        "mae": 6443.82,
+        "n": 3882,
+        "coverage": 0.8241
+      },
+      {
+        "group": "$40k+",
+        "mae": 16925.1,
+        "n": 1058,
+        "coverage": 0.6484
+      }
+    ],
+    "mileage_band": [
+      {
+        "group": "0\u201350k",
+        "mae": 8418.74,
+        "n": 3109,
+        "coverage": 0.8295
+      },
+      {
+        "group": "50\u2013100k",
+        "mae": 4716.2,
+        "n": 6441,
+        "coverage": 0.8626
+      },
+      {
+        "group": "100\u2013150k",
+        "mae": 2826.81,
+        "n": 8706,
+        "coverage": 0.909
+      },
+      {
+        "group": "150k+",
+        "mae": 2196.83,
+        "n": 7841,
+        "coverage": 0.9225
+      }
+    ],
+    "year_band": [
+      {
+        "group": "1980\u201399",
+        "mae": 5317.52,
+        "n": 1253,
+        "coverage": 0.7406
+      },
+      {
+        "group": "2000\u201309",
+        "mae": 2659.36,
+        "n": 5866,
+        "coverage": 0.8846
+      },
+      {
+        "group": "2010\u201314",
+        "mae": 2489.88,
+        "n": 6548,
+        "coverage": 0.92
+      },
+      {
+        "group": "2015\u201319",
+        "mae": 3812.91,
+        "n": 8078,
+        "coverage": 0.8934
+      },
+      {
+        "group": "2020+",
+        "mae": 6668.04,
+        "n": 4352,
+        "coverage": 0.9017
+      }
+    ]
+  }
+}
