@@ -37,6 +37,8 @@ All candidates use the same 88,563 training records, 24,941 validation records, 
 
 ## Run locally
 
+**The core app is free to run locally and needs no API keys, account, database service, or paid AI.** It uses the included historical snapshot. Manual buying analysis, estimates, analytics, comparisons, and saved vehicles work without optional provider integrations. Local use runs on your computer and does not depend on hosted services.
+
 ### Quick start on macOS
 Double-click `start.command` or run:
 ```bash
@@ -45,7 +47,9 @@ cd "/Users/abram/Documents/ChatGPT/Side projects/AutoIntel"
 ```
 Open [http://127.0.0.1:8010](http://127.0.0.1:8010). The local script prefers this project's venv, then an available compatible Python interpreter, and only on this workspace can use the neighboring project's already-installed environment read-only. The standalone setup below is recommended.
 
-### Independent setup (Python 3.14.2, Node 22+)
+### Independent setup (macOS, Linux, or Windows; Python 3.14.2 and Node 22+)
+
+Install Python 3.14.2 and Node.js 22 or newer from their official installers. On macOS/Linux, run:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -55,6 +59,20 @@ npm run build
 python -m scripts.snapshot restore
 python -m uvicorn autointel.api:app --host 127.0.0.1 --port 8010
 ```
+
+On Windows PowerShell, run:
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-runtime.txt pytest pytest-cov
+npm ci
+npm run build
+python -m scripts.snapshot restore
+python -m uvicorn autointel.api:app --host 127.0.0.1 --port 8010
+```
+
+Then open http://127.0.0.1:8010. If `py -3.14` is unavailable, install Python 3.14 from [python.org](https://www.python.org/downloads/) and Node.js 22+ from [nodejs.org](https://nodejs.org/), then reopen the terminal. The server binds to this computer only by default.
+
 The versioned, integrity-checked snapshot is included in `artifacts/`; no Kaggle account or training required to run the demo. Never load untrusted joblib artifacts.
 
 ### Rebuild from upstream data
@@ -194,11 +212,11 @@ python -m scripts.benchmark
 The E2E test forwards historical, manual-analysis and unsupported-source requests to the real ASGI application in-process without a network listener and uses the shipped historical snapshot. Its external listing and photo UI contract uses isolated test-only response fixtures, not fabricated marketplace data. It validates desktop filtering, dependent model and trim selections, actual predictions, saves, comparison, recommendations, analytics, methodology and mobile overflow. Screenshot evidence is in docs/screenshots. See [benchmarks](docs/benchmark.json) for actual local cold and warm in-process timings; no network or Render latency included. See [coverage diagnostic](docs/line-coverage.json) for stdlib executable-line hits; CI is configured to produce standard pytest-cov output and exercise PostgreSQL.
 
 ## Deployment
-The app requires a web service, **not** a static site. The Dockerfile builds the React app, installs the training-compatible Python runtime and restores the sanitized snapshot during build. It runs a single Uvicorn worker on Render's PORT and does not train at boot. `render.yaml` defines free Docker web service, main, health path and autoDeployTrigger: commit.
+The app requires a web service, **not** a static site. The Dockerfile builds the React app, installs the training-compatible Python runtime and restores the sanitized snapshot during build. It runs a single Uvicorn worker on Render's PORT and does not train at boot. `render.yaml` defines a free Docker web service on `main` with `/api/health` as its health check. Render's free web services sleep after 15 minutes idle, can take about a minute to wake, have ephemeral filesystems, and share a 750-hour monthly workspace allowance; this suits a hobby demo, not an always-on service. See [Render's current free-service limits](https://render.com/docs/free). Hosting is optional; local use does not need Render.
 
 Repository: [Abram813/AutoIntel](https://github.com/Abram813/AutoIntel) · [Hosted AutoIntel](https://autointel-abram.onrender.com) · [Health endpoint](https://autointel-abram.onrender.com/api/health).
 
-Render service `autointel-abram` is a free Docker web service in Oregon, connected to GitHub `main` with automatic deploys on commit and `/api/health` as its health check. The public deployment uses the sanitized historical snapshot. Private Gemini photo review and screenshot-reading are configured for the owner’s private testing through Render secret environment settings; live inventory and direct seller/CDN allowlists remain disabled. The public marketplace, estimator, and analytics require no token. Free service cold starts are expected. No paid resources are required.
+The existing Render deployment configuration describes a free Docker web service in Oregon, connected to GitHub `main` with automatic deploys on commit. The public deployment uses the sanitized historical snapshot. Any separately configured private Gemini photo review or screenshot-reading uses the owner's secret settings; live inventory and direct seller/CDN allowlists remain disabled. The public marketplace, estimator, and analytics require no token. Free service cold starts and monthly limits apply. Do not enable paid services or provider billing if maintaining a $0 budget is required.
 
 To publish a meaningful tested update, push or merge it to `main` and check the Render deployment status and GitHub Actions. `./publish.command` can push reviewed local commits and check the active Render workspace for the existing service; do not create another service. To provision a separate authorized environment, use the reviewed `render.yaml` Blueprint. Confirm the deployed commit and health endpoint after each release.
 
@@ -221,7 +239,7 @@ Use **Buying assistant** in the navigation. Unlike Marketplace, this is a separa
 
 ### Private live search (free developer evaluation)
 
-Auto.dev lists active US dealer inventory and supports ZIP/radius, make, model, trim, year, asking-price and mileage filters. Its [pricing](https://www.auto.dev/pricing) advertises 1,000 monthly API calls on Free for evaluation/small applications; its [terms](https://www.auto.dev/terms) restrict redistribution, derivative databases, competing data products, and production systems on Free. AutoIntel uses it only for an authorized private evaluation, **not** a public inventory feed, scraping target, or training dataset. See the [official listings API](https://docs.auto.dev/v2/products/vehicle-listings). A production customer-facing service would require appropriate permission and licensing. Do not assume public display or downloading/reusing seller photos is authorized.
+Auto.dev lists active US dealer inventory and supports ZIP/radius, make, model, trim, year, asking-price and mileage filters. Its [pricing](https://www.auto.dev/pricing) currently lists a $0 Free plan with 1,000 monthly API calls and no payment method; its [terms](https://www.auto.dev/terms) limit the free allowance to evaluation, development, and small-scale applications, and prohibit production systems serving end users. This feature is optional, may require an account and acceptance of provider terms, and is not needed for the core app. AutoIntel uses it only for authorized private evaluation, **not** a public inventory feed, scraping target, or training dataset. See the [official listings API](https://docs.auto.dev/v2/products/vehicle-listings). Do not assume public display or reuse of seller photos is authorized. For strictly zero provider accounts and external API use, leave live inventory off and use manual analysis.
 
 1. Create a free developer account at [Auto.dev](https://www.auto.dev/), review and accept its terms for this private use, and generate an API key in the [developer dashboard](https://www.auto.dev/dashboard/api-keys).
 2. In your own Terminal, enter the AutoIntel workspace and run:
