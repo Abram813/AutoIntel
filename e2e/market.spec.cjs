@@ -41,7 +41,8 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.getByRole('combobox',{name:'Sort by'}).selectOption('price_asc');
  await page.getByLabel('Independently scored listings only').check();
  await page.getByLabel('Saved search name').fill('Honda Accord budget');
- await page.getByRole('button',{name:'Save search'}).click();
+ // Saving from the name field should work with the keyboard as well as the button.
+ await page.getByLabel('Saved search name').press('Enter');
  await expect(page.getByRole('button',{name:'Honda Accord budget',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Clear all'}).click();
  await expect(manufacturer).toHaveValue('');
