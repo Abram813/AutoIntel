@@ -43,13 +43,13 @@ const score=v.deal_score;return <article className="vehicle-card">
 function FilterPanel({filters,update,options,reset,facetsLoading=false,condensed=false}:{filters:Filters;update:(k:string,v:string)=>void;options:Options|null;reset:()=>void;facetsLoading?:boolean;condensed?:boolean}){
 const d=(key:string,label:string,all?:string)=> <Dropdown label={label} value={filters[key]} options={options?.[key]} onChange={v=>update(key,v)} all={all} disabled={key==="model"?(!filters.make||facetsLoading):key==="trim"?(!filters.make||!filters.model||facetsLoading):false}/>;
 return <aside className={"panel filters "+(condensed?"condensed":"")}><div className="panel-heading"><h2>Filters</h2><button className="text-button" onClick={reset}>Clear all</button></div><div className="field-stack">
-{!condensed&&<Field label="Search make, model, trim text or location" value={filters.q} onChange={v=>update("q",v)} placeholder="e.g. Honda Accord"/>}
+<Field label="Search make, model, trim text or location" value={filters.q} onChange={v=>update("q",v)} placeholder="e.g. Honda Accord"/>
 {d("make","Manufacturer")}{d("model","Model",filters.make?"Any model":"Select a make first")}{d("trim","Trim",filters.model?"Any trim":"Select a model first")}
 <p className="filter-hint">Trims identified from seller descriptions; unreported trims are not assumed to be base models.</p>
 <div className="field-pair"><Field label="Min price ($)" value={filters.min_price} onChange={v=>update("min_price",v)} type="number" min={0} placeholder="0"/><Field label="Max price ($)" value={filters.max_price} onChange={v=>update("max_price",v)} type="number" min={0} placeholder="Any"/></div>
-{!condensed&&<div className="field-pair"><Field label="From year" value={filters.min_year} onChange={v=>update("min_year",v)} type="number" min={1980} max={2100} placeholder="1980"/><Field label="To year" value={filters.max_year} onChange={v=>update("max_year",v)} type="number" min={1980} max={2100} placeholder="Any"/></div>}
+<div className="field-pair"><Field label="From year" value={filters.min_year} onChange={v=>update("min_year",v)} type="number" min={1980} max={2100} placeholder="1980"/><Field label="To year" value={filters.max_year} onChange={v=>update("max_year",v)} type="number" min={1980} max={2100} placeholder="Any"/></div>
 <Field label="Maximum mileage" value={filters.max_mileage} onChange={v=>update("max_mileage",v)} type="number" min={0} placeholder="Any"/>
-{d("body","Body style")}{d("drive","Drivetrain")}{d("transmission","Transmission")}{d("state","State")}{!condensed&&d("fuel","Fuel type")}
+{d("body","Body style")}{d("drive","Drivetrain")}{d("transmission","Transmission")}{d("state","State")}{d("fuel","Fuel type")}
 </div></aside>}
 type Actions={saved:string[];comparison:string[];toggleSave:(id:string)=>void;toggleCompare:(id:string)=>void;detail:(v:Vehicle)=>void};
 function Cards({items,actions}:{items:Vehicle[];actions:Actions}){return <div className="vehicle-grid">{items.map(v=><VehicleCard key={v.id} v={v} saved={actions.saved.includes(v.id)} compare={actions.comparison.includes(v.id)} onSave={()=>actions.toggleSave(v.id)} onCompare={()=>actions.toggleCompare(v.id)} onDetail={()=>actions.detail(v)}/>)}</div>}
