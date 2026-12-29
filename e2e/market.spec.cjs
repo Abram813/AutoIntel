@@ -24,6 +24,9 @@ async function routeActualApp(page){
    await route.fulfill({status:response.status,headers:response.headers,body:Buffer.from(response.body,'base64')});
  });
  await page.goto('http://autointel.test/');
+ await expect(page.getByRole('heading',{name:'Understand the asking price.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'What you’ll see'})).toBeVisible();
+ await page.getByRole('button',{name:'Marketplace',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Find your next car.'})).toBeVisible();
  await expect(page.locator('.vehicle-card').first()).toBeVisible({timeout:30000});
 }
@@ -86,11 +89,11 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.locator('.vehicle-card').nth(0).getByRole('button',{name:'Save vehicle'}).click();
  await page.locator('.vehicle-card').nth(0).getByRole('button',{name:'+ Compare',exact:true}).click();
  await page.locator('.vehicle-card').nth(1).getByRole('button',{name:'+ Compare',exact:true}).click();
- await page.getByRole('button',{name:'Compare now'}).click();
+ await page.getByRole('button',{name:'Compare selected'}).click();
  await expect(page.locator('.compare-table')).toBeVisible();
  await expect(page.locator('.compare-table thead th')).toHaveCount(3);
  await page.screenshot({path:'test-results/compare-desktop.png'});
- await page.getByRole('button',{name:/♥ Saved/}).click();
+ await page.getByRole('button',{name:/Saved 1/}).click();
  await expect(page.getByRole('button',{name:'Saved (1)'})).toHaveClass('active');
  await expect(page.locator('.vehicle-card')).toHaveCount(1);
  await page.locator('.vehicle-card').getByRole('button',{name:'Details →'}).click();
@@ -114,7 +117,7 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.getByRole('button',{name:'Data & methodology',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Prediction uncertainty by estimated price'})).toBeVisible();
  await page.getByRole('button',{name:'Buying assistant',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Understand the asking price.'})).toBeVisible();
  // Actual API rejects an unconfigured host without contacting it, but the URL title can suggest known fields.
  await page.getByLabel('Private developer access token').fill('playwright-private-fixture-token-123456');
  await page.getByLabel('Listing URL (optional)').fill('https://example.com/used-2018-honda-accord-sport');
@@ -222,10 +225,16 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
  expect(overflow).toBe(false);
  await page.screenshot({path:'test-results/market-mobile.png',fullPage:false});
- await page.getByRole('button',{name:'Buying assistant',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ await page.getByRole('button',{name:'Review',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Understand the asking price.'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)).toBe(false);
  await page.screenshot({path:'test-results/buyer-mobile.png'});
+ await page.getByRole('button',{name:'More',exact:true}).click();
+ await expect(page.getByRole('navigation',{name:'More tools'})).toBeVisible();
+ await page.getByRole('button',{name:'Market analytics',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Understand the market.'})).toBeVisible();
+ await page.getByRole('button',{name:'Review',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Understand the asking price.'})).toBeVisible();
  await page.route('**/api/buyer/capabilities',async route=>route.fulfill({json:{import_enabled:true,live_enabled:false,vision_enabled:true,vision_provider:'gemini',photo_source:'Test-only configured vision'}}));
  await page.reload();
  await page.getByLabel('Private developer access token').fill('playwright-private-fixture-token-123456');
@@ -250,7 +259,7 @@ test('marketplace, save, compare, modal, valuation, analytics and recommendation
  await page.route('**/api/buyer/capabilities',async route=>route.fulfill({json:{import_enabled:true,local_access:true,local_ocr_enabled:true,live_enabled:false,vision_enabled:true,vision_provider:'gemini',photo_source:'Test-only external vision'}}));
  await page.route('**/api/buyer/import/screenshot',async route=>{const payload=route.request().postDataJSON();expect(payload.mode).toBe('local');expect(payload.consent).toBe(true);expect(route.request().headers()['x-autointel-local']).toBe('1');expect(route.request().headers()['x-autointel-token']).toBe('');await route.fulfill({json:{fields:{make:'Toyota',model:'MR2',year:1991,mileage:221000,asking_price:6500},evidence:{mileage:'Driven 221,000 miles'},source:'Test-only local OCR contract',warning:'Verify all fields.'}})});
  await page.reload();
- await expect(page.getByRole('heading',{name:'Know before you buy.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Understand the asking price.'})).toBeVisible();
  await expect(page.getByLabel('Private developer access token')).toHaveCount(0);
  await page.getByText('Paste listing text instead',{exact:true}).click();
  await expect(page.getByText('On-device screenshot recognition',{exact:true})).toBeVisible();

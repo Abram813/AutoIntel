@@ -5,6 +5,10 @@ AutoIntel is an end-to-end, reproducible automotive analytics product built on a
 
 ![Marketplace showing real historical data](docs/screenshots/market-desktop.png)
 
+The Buying assistant is the starting workflow: listing details, historical and current comparables, model estimates, recall research, and optional consent-gated photo evidence.
+
+![Buying assistant workspace](docs/screenshots/buyer-review-desktop.png)
+
 ## Demo
 Explore the marketplace, filter by Manufacturer → Model → Trim (for example Honda → Accord → Sport), save a vehicle, add two to Compare, or open a listing and choose Estimate these specifications. Marketplace, discovery, and market analytics all support dependent model and trim filters. The Methodology page reports measured validation and test results, interval coverage, and error slices.
 
@@ -12,7 +16,7 @@ Explore the marketplace, filter by Manufacturer → Model → Trim (for example 
 | --- | --- | --- |
 | ![Estimator](docs/screenshots/estimator-desktop.png) | ![Analytics](docs/screenshots/analytics-desktop.png) | ![Compare](docs/screenshots/compare-desktop.png) |
 
-[Trim-search screenshot](docs/screenshots/market-trim.png) · [Mobile screenshot](docs/screenshots/market-mobile.png) · [Technical case study](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Evidence](docs/)
+[Trim-search screenshot](docs/screenshots/market-trim.png) · [Marketplace mobile screenshot](docs/screenshots/market-mobile.png) · [Buying assistant mobile screenshot](docs/screenshots/buyer-review-mobile.png) · [Technical case study](PROJECT_WALKTHROUGH.md) · [Interview prep](INTERVIEW_PREP.md) · [Evidence](docs/)
 
 ## Results from the actual snapshot
 - 295,451 raw records → **163,150 cleaned, deduplicated records** from Sep 30–Nov 3, 2026 (UTC).
